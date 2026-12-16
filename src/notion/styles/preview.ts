@@ -119,7 +119,7 @@ const inlineSample = (): Kid[] => [
 // Order mirrors the Notion measurement page (CL_REA_notion_all_light.json / cq_light.json).
 function documentBlocks(): HTMLElement[] {
   return [
-    p('이 페이지는 마크다운 앱의 Notion식 편집기 모양을 재는 미리보기입니다. 줄이 길어지면 두 줄로 넘어가므로 같은 문단 안의 줄 간격도 함께 확인할 수 있습니다.', { m: 'intro' }),
+    p('이 페이지는 마크다움 앱의 Notion식 편집기 모양을 재는 미리보기입니다. 줄이 길어지면 두 줄로 넘어가므로 같은 문단 안의 줄 간격도 함께 확인할 수 있습니다.', { m: 'intro' }),
     toc([[1, '제목 1'], [2, '제목 2'], [3, '제목 3'], [4, '제목 4']], { m: 'toc' }),
     heading(1, '제목 1', { m: 'h1' }),
     heading(2, '제목 2', { m: 'h2' }),

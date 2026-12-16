@@ -295,18 +295,18 @@ fn open_from_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let application = Submenu::with_items(
         app,
-        "마크다운",
+        "마크다움",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some("마크다운에 관하여"), None)?,
+            &PredefinedMenuItem::about(app, Some("마크다움에 관하여"), None)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some("서비스"))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, Some("마크다운 가리기"))?,
+            &PredefinedMenuItem::hide(app, Some("마크다움 가리기"))?,
             &PredefinedMenuItem::hide_others(app, Some("기타 가리기"))?,
             &PredefinedMenuItem::show_all(app, Some("모두 보기"))?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "마크다운 종료", true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "quit", "마크다움 종료", true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     let file = Submenu::with_items(
@@ -447,7 +447,7 @@ pub fn run() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("마크다운 앱을 초기화하지 못했습니다");
+        .expect("마크다움 앱을 초기화하지 못했습니다");
     app.run(|app, event| match event {
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {

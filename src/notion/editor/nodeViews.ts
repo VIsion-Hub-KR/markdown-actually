@@ -6,6 +6,7 @@ import { notionLanguage } from '../clipboard/notionJson';
 import { BlockSelection } from '../commands/selection';
 import { createBlock, isBlock, rawInlineDOM } from '../schema';
 import type { NotionHooks } from './hooks';
+import { orderProperties, parseFrontmatter, propertiesOpen, setPropertiesOpen, type Property } from './properties';
 
 // Node views for the DOM contract of 설계 §4 and the click behaviors of REA 부록6D.
 
@@ -491,7 +492,9 @@ class TocView implements NodeView {
     this.signature = signature;
     // No headings: guide line (wording not measured in REA — 추론).
     if (!items.length) { this.dom.replaceChildren(el('div', { class: 'nb-toc-empty' }, '목차를 만들려면 제목을 추가하세요.')); return; }
-    this.dom.replaceChildren(...items.map(item => el('div', { class: 'nb-toc-item', 'data-level': String(item.level), 'data-pos': String(item.pos), role: 'link' }, el('span', {}, item.text))));
+    // Indent from the highest heading level present (Notion): a page without H1 starts its H2 items at the left edge.
+    const top = Math.min(...items.map(item => item.level));
+    this.dom.replaceChildren(...items.map(item => el('div', { class: 'nb-toc-item', 'data-level': String(item.level), 'data-depth': String(item.level - top), 'data-pos': String(item.pos), role: 'link' }, el('span', {}, item.text))));
   }
   private onMouseDown = (event: MouseEvent) => {
     const item = (event.target as Element | null)?.closest?.('.nb-toc-item');
@@ -537,6 +540,41 @@ class RawView implements NodeView {
   ignoreMutation() { return true; }
 }
 
+/** Top frontmatter as a folding "메타데이터" table (like Obsidian's properties); falls back to RawView when no key is read. */
+class PropertiesView implements NodeView {
+  dom: HTMLElement;
+  constructor(source: string, properties: Property[]) {
+    const open = propertiesOpen();
+    const rows = el('div', { class: 'nb-props-rows', role: 'table' }, ...orderProperties(properties).map(({ key, value }) => {
+      const cell = el('div', { class: 'nb-props-value', role: 'cell' });
+      if (value.kind === 'list') cell.append(...value.items.map(item => el('span', { class: 'nb-props-chip' }, item)));
+      else if (value.kind === 'raw') cell.append(el('pre', { class: 'nb-props-raw' }, value.text));
+      else if (value.text) cell.append(value.text);
+      else cell.append(el('span', { class: 'nb-props-empty' }, '비어 있음'));
+      return el('div', { class: 'nb-props-row', role: 'row' }, el('div', { class: 'nb-props-key', role: 'rowheader' }, key), cell);
+    }));
+    const toggle = el('button', { type: 'button', class: 'nb-props-toggle', 'aria-expanded': String(open) },
+      el('span', { class: 'nb-props-arrow', 'aria-hidden': 'true' }), '메타데이터', el('span', { class: 'nb-props-count' }, String(properties.length)));
+    this.dom = el('div', { class: 'nb-content nb-raw nb-props', contenteditable: 'false', 'data-label': '문서 속성', 'data-source': source, 'data-open': String(open) }, toggle, rows);
+    toggle.addEventListener('click', () => {
+      const next = this.dom.dataset.open !== 'true';
+      this.dom.dataset.open = String(next);
+      toggle.setAttribute('aria-expanded', String(next));
+      setPropertiesOpen(next);
+    });
+  }
+  update() { return false; }
+  ignoreMutation() { return true; }
+  /** The panel handles its own clicks and text selection; the block handle still moves or deletes the whole block. */
+  stopEvent(event: Event) { return event.type !== 'dragstart' && event.type !== 'drop'; }
+}
+
+const rawView = (node: PMNode): NodeView => {
+  const { source, label } = node.attrs as { source: string; label: string };
+  const properties = label === '문서 속성' ? parseFrontmatter(source) : null;
+  return properties ? new PropertiesView(source, properties) : new RawView(node);
+};
+
 // ── registration ─────────────────────────────────────────────────
 
 export function notionNodeViews(hooks: NotionHooks = {}): Record<string, NodeViewConstructor> {
@@ -552,7 +590,7 @@ export function notionNodeViews(hooks: NotionHooks = {}): Record<string, NodeVie
     raw_inline: (node, view, getPos) => new RawInlineView(node, view, getPos, hooks),
     image: (node, view, getPos) => new ImageView(node, view, getPos, hooks),
     toc: (node, view) => new TocView(node, view),
-    raw: node => new RawView(node),
+    raw: node => rawView(node),
   };
 }
 

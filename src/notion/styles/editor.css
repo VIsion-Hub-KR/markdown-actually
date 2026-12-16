@@ -571,6 +571,12 @@
   color: var(--nb-text);
   background: transparent;
 }
+/* 앱 규칙: 열 폭을 저장하지 않은 표(일반 Markdown 표)는 본문 폭을 채운다. 오른쪽 끝 = 제목 색 띠 끝(블록 − 6).
+   표는 왼쪽 14 안쪽에서 시작하므로 폭 = 블록 − 20. 맨 위 표는 스크롤 상자가 오른쪽 여백(--nb-page-pad-x)까지 넓으므로 그만큼 뺀다.
+   칸 최대 폭(240) 제한도 풀어 글이 덜 접히게 한다. 열 폭이 있거나 fit-page-width="false"인 표(Notion 표)는 그대로. */
+.nb-block[data-type='table'] > .nb-content:not([data-cols]):not([data-fit-page-width='false']) > table { width: calc(100% - 6px); }
+.nb-doc > .nb-block[data-type='table'] > .nb-content:not([data-cols]):not([data-fit-page-width='false']) > table { width: calc(100% - var(--nb-page-pad-x) - 6px); }
+.nb-block[data-type='table'] > .nb-content:not([data-cols]):not([data-fit-page-width='false']) :is(td, th) { max-width: none; }
 .nb-block[data-type='table'] th,
 .nb-block[data-type='table'] > .nb-content[data-header-row='true'] tr:first-child > td,
 .nb-block[data-type='table'] > .nb-content[data-header-column='true'] tr > td:first-child {
@@ -635,9 +641,10 @@
   text-underline-offset: 0.1em;
 }
 .nb-toc-item:hover { background: var(--nb-hover); }
-.nb-toc-item[data-level='2'] { margin-left: 24px; }
-.nb-toc-item[data-level='3'] { margin-left: 48px; }
-.nb-toc-item[data-level='4'] { margin-left: 72px; }
+/* 들여쓰기는 문서의 가장 높은 제목 단계 기준(data-depth). H1이 없으면 H2가 맨 왼쪽 — Notion과 같음 */
+.nb-toc-item[data-depth='1'] { margin-left: 24px; }
+.nb-toc-item[data-depth='2'] { margin-left: 48px; }
+.nb-toc-item[data-depth='3'] { margin-left: 72px; }
 .nb-block[data-type='toc'][data-color$='_bg'] .nb-toc-item { background: var(--nb-block-bg); }
 .nb-toc-empty { padding: 6px 2px; font-size: 14px; line-height: 18.2px; color: var(--nb-placeholder); }
 
@@ -678,6 +685,40 @@
   text-overflow: ellipsis;
   user-select: none;
 }
+
+/* ── 맨 위 문서 속성(frontmatter): 접고 펴는 "메타데이터" 표 (회색 바탕, 이름 굵게, 읽기 전용) ── */
+.nb-block[data-type='raw'] > .nb-content.nb-props {
+  padding: 6px 14px 10px;
+  border-radius: 8px;
+  background: var(--nb-gray-block-bg);
+  color: var(--nb-text);
+  white-space: normal;
+  overflow: visible;
+  user-select: text;
+}
+.nb-props[data-open='false'] { padding-bottom: 6px !important; }
+.nb-props-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 6px; margin-left: -6px;
+  border: 0; border-radius: 4px; background: transparent;
+  color: var(--nb-text-secondary); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.nb-props-toggle:hover { background: var(--nb-hover); }
+.nb-props-arrow {
+  width: 0; height: 0;
+  border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  transition: transform 0.2s ease;
+}
+.nb-props[data-open='true'] .nb-props-arrow { transform: rotate(90deg); }
+.nb-props-count { font-size: 12px; font-weight: 400; color: var(--nb-placeholder); }
+.nb-props[data-open='false'] .nb-props-rows { display: none; }
+.nb-props-rows { margin-top: 4px; font-size: 14px; line-height: 20px; }
+.nb-props-row { display: grid; grid-template-columns: minmax(120px, 28%) 1fr; gap: 12px; padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--nb-text) 8%, transparent); }
+.nb-props-key { font-weight: 600; overflow-wrap: anywhere; }
+.nb-props-value { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.nb-props-chip { padding: 0 6px; border-radius: 3px; background: color-mix(in srgb, var(--nb-text) 8%, transparent); }
+.nb-props-empty { color: var(--nb-placeholder); }
+.nb-props-raw { margin: 0; font-family: var(--nb-mono); font-size: 85%; white-space: pre-wrap; }
 
 /* ══ 떠 있는 UI(.nb-overlay) ══════════════════════════════════ */
 .nb-overlay {

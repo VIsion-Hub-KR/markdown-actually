@@ -249,3 +249,15 @@ describe('preserved unknown block', () => {
     expect(editor.getMarkdown()).toBe(source + '\n');
   });
 });
+
+describe('table of contents indent', () => {
+  it('starts at the highest heading level in the page, so a page without H1 lists its H2 at the left edge (Notion)', () => {
+    const { mount } = editorWith('<table-of-contents color="gray" />\n\n## 가\n\n### 나\n\n#### 다\n\n## 라');
+    const items = [...mount.querySelectorAll<HTMLElement>('.nb-toc-item')];
+    expect(items.map(item => `${item.textContent}:${item.dataset.level}:${item.dataset.depth}`)).toEqual(['가:2:0', '나:3:1', '다:4:2', '라:2:0']);
+  });
+  it('keeps H1 at depth 0 when the page has one', () => {
+    const { mount } = editorWith('<table-of-contents />\n\n# 하나\n\n## 둘');
+    expect([...mount.querySelectorAll<HTMLElement>('.nb-toc-item')].map(item => item.dataset.depth)).toEqual(['0', '1']);
+  });
+});

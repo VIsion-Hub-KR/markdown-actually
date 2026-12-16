@@ -1,7 +1,7 @@
 import { selectTextblockEnd, selectTextblockStart } from '@milkdown/kit/prose/commands';
 import { history, redo } from '@milkdown/kit/prose/history';
 import { keymap } from '@milkdown/kit/prose/keymap';
-import { EditorState, type Command, type Plugin } from '@milkdown/kit/prose/state';
+import { EditorState, Selection, type Command, type Plugin } from '@milkdown/kit/prose/state';
 import { EditorView } from '@milkdown/kit/prose/view';
 import { backspace, deleteForward } from '../commands/join';
 import { notionKeymap } from '../keymap';
@@ -77,8 +77,11 @@ export function createNotionEditor(options: NotionEditorOptions): NotionEditorIn
   if (options.theme || !frame.hasAttribute('data-theme')) setTheme(options.theme ?? 'light');
   if (frame === mount) mount.classList.add('nb-editor');
 
+  const doc = parseNotionMarkdown(options.source, notionSchema);
   let state = EditorState.create({
-    doc: parseNotionMarkdown(options.source, notionSchema),
+    doc,
+    // A leading atom (the frontmatter property table) would otherwise open as a selected block.
+    selection: Selection.findFrom(doc.resolve(0), 1, true) ?? Selection.atStart(doc),
     plugins: [
       notionClipboardPlugin(),
       notionInputRules(),

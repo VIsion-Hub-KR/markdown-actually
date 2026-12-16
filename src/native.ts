@@ -16,7 +16,7 @@ export function isNative(): boolean {
 }
 
 function requireNative(): void {
-  if (!isNative()) throw new Error('파일 열기와 저장은 마크다운 앱에서 사용할 수 있습니다.');
+  if (!isNative()) throw new Error('파일 열기와 저장은 마크다움 앱에서 사용할 수 있습니다.');
 }
 
 export async function pickAndOpen(): Promise<NativeDocument | null> {

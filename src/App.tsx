@@ -252,7 +252,7 @@ export default function App() {
     const snapshot = current.current;
     if (!snapshot || busyRef.current) return false;
     if (!isNative()) {
-      setNotice({ kind: 'info', message: '브라우저 미리보기에서는 컴퓨터 파일을 저장하지 않습니다. 마크다운 앱에서 저장해 주세요.' });
+      setNotice({ kind: 'info', message: '브라우저 미리보기에서는 컴퓨터 파일을 저장하지 않습니다. 마크다움 앱에서 저장해 주세요.' });
       return false;
     }
     if (!as && snapshot.document && snapshot.draft === snapshot.original) return true;
@@ -490,7 +490,7 @@ export default function App() {
     });
   }, [theme]);
   useEffect(() => {
-    document.title = session ? `${dirty ? '● ' : ''}${session.name} — 마크다운` : '마크다운';
+    document.title = session ? `${dirty ? '● ' : ''}${session.name} — 마크다움` : '마크다움';
   }, [session?.name, dirty]);
 
   useEffect(() => {
@@ -619,7 +619,7 @@ export default function App() {
       const bytes = await file.arrayBuffer();
       const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       installDocument(null, content, file.name, 'file');
-      setNotice({ kind: 'info', message: '브라우저 미리보기입니다. 파일 저장과 Finder에서 열기는 마크다운 앱에서 사용할 수 있습니다.' });
+      setNotice({ kind: 'info', message: '브라우저 미리보기입니다. 파일 저장과 Finder에서 열기는 마크다움 앱에서 사용할 수 있습니다.' });
     } catch { showError('UTF-8 마크다운 파일을 읽을 수 없습니다. 파일 형식과 문자 인코딩을 확인해 주세요.'); }
   }
 

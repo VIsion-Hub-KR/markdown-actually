@@ -47,7 +47,7 @@ pub async fn duplicate_window(window: WebviewWindow, app: AppHandle, data: Share
         result
     };
     let mut builder = WebviewWindowBuilder::new(&app, &child, WebviewUrl::App("index.html".into()))
-        .title("마크다운").inner_size(1180.0, 820.0).min_inner_size(700.0, 500.0);
+        .title("마크다움").inner_size(1180.0, 820.0).min_inner_size(700.0, 500.0);
     #[cfg(target_os = "macos")]
     { builder = builder.hidden_title(true); }
     // Same WebView2 environment as the main window (tauri.conf.json); a different one cannot share its data folder.
