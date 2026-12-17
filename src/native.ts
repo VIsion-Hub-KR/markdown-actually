@@ -127,6 +127,12 @@ export async function openExternal(url: string): Promise<void> {
   else window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+// A linked local file or folder (not Markdown) in the system's default app; programs are only shown in Finder.
+export async function openLocal(path: string, fragment: string | null): Promise<void> {
+  requireNative();
+  await invoke('open_local', { path, fragment });
+}
+
 export async function setWindowTheme(theme: 'light' | 'dark' | null): Promise<void> {
   if (isNative()) await getCurrentWindow().setTheme(theme);
 }

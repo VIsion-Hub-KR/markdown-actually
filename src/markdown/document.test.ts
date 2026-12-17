@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EXAMPLE_MARKDOWN } from '../fixtures/example';
 import { parseNotionMarkdown, serializeNotionMarkdown } from '../notion/markdown';
 import { createBlock, notionSchema } from '../notion/schema';
-import { applyUserEdit, editorText, preserveTextFormat, resolveDocumentLink, richEditLimitations } from './document';
+import { applyUserEdit, editorText, preserveTextFormat, resolveDocumentLink, resolveLocalLink, richEditLimitations } from './document';
 
 describe('canonical source and user edits', () => {
   const original = '\uFEFF# 한글\r\n\r\n원본  \r\n';
@@ -98,6 +98,14 @@ describe('document links', () => {
     expect(resolveDocumentLink('/a/b/문서.md', '../../../x.md')).toBe('/x.md');
     expect(resolveDocumentLink('/a/문서.md', '/root/./x.md?q=1')).toBe('/root/x.md');
     expect(resolveDocumentLink('/a/문서.md', 'sub\\x.md')).toBe('/a/sub\\x.md');
+    // Other local files and folders: path plus the fragment to pass on (a .html page keeps its #section).
+    expect(resolveDocumentLink('/a/b/문서.md', '../../300%20Outputs/트리.html#corporate')).toBeNull();
+    expect(resolveLocalLink('/a/b/문서.md', '../../300%20Outputs/%ED%8A%B8%EB%A6%AC.html#corporate')).toEqual({ path: '/300 Outputs/트리.html', fragment: 'corporate' });
+    expect(resolveLocalLink('/a/문서.md', './그림/')).toEqual({ path: '/a/그림', fragment: null });
+    expect(resolveLocalLink('/a/문서.md', '#제목')).toBeNull();
+    expect(resolveLocalLink('/a/문서.md', 'https://example.com/a.html')).toBeNull();
+    expect(resolveLocalLink('/a/문서.md', 'file:///etc/passwd')).toBeNull();
+    expect(resolveLocalLink('C:\\문서\\a.md', '..\\b.pdf#page=2')).toEqual({ path: 'C:\\b.pdf', fragment: 'page=2' });
     expect(resolveDocumentLink('/a/문서.md', '//host/x.md')).toBeNull();
     expect(resolveDocumentLink('/a/문서.md', 'x.txt')).toBeNull();
   });

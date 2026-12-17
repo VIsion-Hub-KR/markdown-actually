@@ -7,7 +7,7 @@ import App from './App';
 const mock = vi.hoisted(() => ({
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
   closeListener: undefined as undefined | ((quitting?: boolean) => void),
-  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(),
+  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
@@ -18,7 +18,7 @@ vi.mock('./native', () => ({
   onCloseRequested: async (callback: typeof mock.closeListener) => { mock.closeListener = callback; return () => {}; },
   takePendingPaths: async () => ['/docs/문서.md'], openPath: mock.openPath,
   saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose,
-  resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal,
+  resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal, openLocal: mock.openLocal,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
@@ -70,6 +70,20 @@ describe('App with the Notion editor', () => {
     expect(mock.resolveLocalImage).toHaveBeenCalledWith('/docs/문서.md', '그림.png');
     expect(doc().querySelector('img')?.getAttribute('src')).toBe('asset://그림.png');
     expect(host.querySelector('.nb-handle, .nb-toolbar')).toBeNull();
+  });
+
+  it('a link to another local file opens it in its default app with its #section; a missing file shows why', async () => {
+    mock.openPath.mockResolvedValue({ ...file, content: '[트리](../300%20Outputs/%ED%8A%B8%EB%A6%AC.html#corporate) [폴더](./그림/) [없음](../없음.pdf)\n' });
+    mock.openLocal.mockImplementation(async (path: string) => { if (path.endsWith('없음.pdf')) throw { code: 'NOT_FOUND', message: '링크한 파일을 찾을 수 없습니다: /없음.pdf' }; });
+    await act(async () => { root.render(<App />); });
+    const click = (text: string) => act(async () => { Array.from(doc().querySelectorAll('a')).find(a => a.textContent === text)!.click(); });
+    await click('트리');
+    expect(mock.openLocal).toHaveBeenLastCalledWith('/300 Outputs/트리.html', 'corporate');
+    await click('폴더');
+    expect(mock.openLocal).toHaveBeenLastCalledWith('/docs/그림', null);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(1); // other files never open a tab
+    await click('없음');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('찾을 수 없습니다');
   });
 
   it('an image opens large: one click while reading, a double click while editing; Esc, × and the backdrop close it', async () => {
