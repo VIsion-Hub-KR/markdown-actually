@@ -185,6 +185,16 @@ describe('App with the Notion editor', () => {
     expect(host.querySelectorAll('article .nb-heading').length).toBe(2);
   });
 
+  it('outline tells heading levels apart by size: the top level (heading 2) large and bold, then normal, then small', async () => {
+    mock.openPath.mockResolvedValue({ ...file, content: '## 큰 제목\n\n### 중간 제목\n\n#### 작은 제목\n\n## 다음 큰 제목\n' });
+    await act(async () => { root.render(<App />); });
+    await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+    const items = Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button'));
+    expect(items.map(item => [item.textContent, item.className, item.style.paddingLeft])).toEqual([
+      ['큰 제목', 'outline-rank-0', '10px'], ['중간 제목', 'outline-rank-1', '24px'], ['작은 제목', 'outline-rank-2', '38px'], ['다음 큰 제목', 'outline-rank-0', '10px'],
+    ]);
+  });
+
   it('outline lists headings with toggle headings and scrolls to their blocks; links follow the reader rules', async () => {
     await act(async () => { root.render(<App />); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
