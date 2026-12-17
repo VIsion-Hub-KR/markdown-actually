@@ -827,12 +827,37 @@ describe('toolbar and recent-file sidebar', () => {
     await act(async () => { root.render(<App />); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
     expect(host.querySelector('aside.outline')).toBeTruthy();
-    expect(Array.from(host.querySelector('.workspace')!.children).map(item => item.className.split(' ')[0])).toEqual(['recent-sidebar', 'outline', 'document-scroll']);
+    expect(Array.from(host.querySelector('.workspace')!.children).map(item => item.className.split(' ')[0])).toEqual(['recent-sidebar', 'panel-resizer', 'document-scroll', 'panel-resizer', 'outline']); // the outline sits right of the page
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="새로고침"]')!.click(); });
     expect(mock.openPath).toHaveBeenCalledTimes(2);
     expect(mock.openPath).toHaveBeenLastCalledWith('/first.md');
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="같은 문서 새 창"]')!.click(); });
     expect(mock.duplicateWindow).toHaveBeenCalledOnce();
+  });
+
+  it('drags the panel borders to resize the outline (right) and the recent-file sidebar (left), keeps the widths and resets on double click', async () => {
+    await act(async () => { root.render(<App />); });
+    await act(async () => { page().querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+    const border = (label: string) => page().querySelector<HTMLElement>(`[role="separator"][aria-label="${label}"]`)!;
+    const drag = async (target: HTMLElement, from: number, to: number) => act(async () => {
+      for (const [type, x] of [['pointerdown', from], ['pointermove', to], ['pointerup', to]] as const) target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x }));
+    });
+    expect(page().querySelector<HTMLElement>('aside.outline')!.style.width).toBe('240px');
+    await drag(border('목차 칸 너비'), 900, 800); // the outline grows as its left border moves left
+    expect(page().querySelector<HTMLElement>('aside.outline')!.style.width).toBe('340px');
+    await drag(border('최근 파일 칸 너비'), 248, 1000); // clamped
+    expect(sidebar()!.style.width).toBe('520px');
+    expect([localStorage.getItem('markdown:outline-width'), localStorage.getItem('markdown:sidebar-width')]).toEqual(['340', '520']);
+    await act(async () => { border('최근 파일 칸 너비').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(sidebar()!.style.width).toBe('248px');
+    expect(localStorage.getItem('markdown:sidebar-width')).toBeNull();
+    await act(async () => { border('목차 칸 너비').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); });
+    expect(page().querySelector<HTMLElement>('aside.outline')!.style.width).toBe('356px');
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await act(async () => { root.render(<App />); });
+    await act(async () => { page().querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+    expect(page().querySelector<HTMLElement>('aside.outline')!.style.width).toBe('356px');
   });
 
   it('lists recent files with parent folders, highlights the open document and opens another one', async () => {
