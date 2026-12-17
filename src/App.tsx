@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
 import { TabBar, type StripDrag } from './components/TabBar';
+import { clampPanel } from './components/PanelResizer';
 import * as native from './native';
 import type { NativeDocument } from './native';
 import { forgetRecentFile, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY, type RecentFile } from './recent';
@@ -13,6 +14,10 @@ type Tab = { id: string; seed: TabSeed | null };
 
 function preference<T extends string>(key: string, fallback: T): T {
   try { return (localStorage.getItem(key) as T) ?? fallback; } catch { return fallback; }
+}
+const PANEL_DEFAULTS = { sidebar: 248, outline: 240 };
+function storedWidth(key: string, fallback: number): number {
+  try { const value = Number(localStorage.getItem(key)); return value ? clampPanel(value) : fallback; } catch { return fallback; }
 }
 const fileSeed = (document: NativeDocument): TabSeed => ({ session: { document, name: document.name, original: document.content, draft: document.content, kind: 'file' } });
 // What a tab will report once mounted; known at once so back-to-back opens never pick the same tab.
@@ -33,6 +38,8 @@ export default function App() {
   const [zoomPercent, setZoomPercent] = useState(100);
   const [recentFiles, setRecentFiles] = useState(readRecentFiles);
   const [sidebarOpen, setSidebarOpen] = useState(() => preference<'open' | 'closed'>('markdown:sidebar', 'open') !== 'closed');
+  // Side panel widths (px), shared by the tabs and kept across launches.
+  const [panelWidths, setPanelWidths] = useState(() => ({ sidebar: storedWidth('markdown:sidebar-width', PANEL_DEFAULTS.sidebar), outline: storedWidth('markdown:outline-width', PANEL_DEFAULTS.outline) }));
   const [missingPaths, setMissingPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [focusCount, setFocusCount] = useState(0);
   const [dragging, setDragging] = useState<StripDrag | null>(null);
@@ -367,12 +374,17 @@ export default function App() {
 
   const shell: WindowShell = useMemo(() => ({
     dark, toggleTheme: () => setTheme(dark ? 'light' : 'dark'), zoomPercent,
-    recentFiles, missingPaths, sidebarOpen,
+    recentFiles, missingPaths, sidebarOpen, panelWidths,
+    resizePanel: (panel, width, done) => {
+      const value = width ?? PANEL_DEFAULTS[panel];
+      setPanelWidths(previous => ({ ...previous, [panel]: value }));
+      if (done) { try { if (width === null) localStorage.removeItem(`markdown:${panel}-width`); else localStorage.setItem(`markdown:${panel}-width`, String(value)); } catch { /* Preference is optional. */ } }
+    },
     forgetRecent: path => setRecentFiles(forgetRecentFile(path)),
     rememberRecent: (file: RecentFile) => setRecentFiles(rememberRecentFile(file)),
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),
-  }), [dark, zoomPercent, recentFiles, missingPaths, sidebarOpen]);
+  }), [dark, zoomPercent, recentFiles, missingPaths, sidebarOpen, panelWidths]);
 
   // One strip for the window, laid over every tab's reserved row, so a click or drag never remounts it.
   const tabBar = <TabBar

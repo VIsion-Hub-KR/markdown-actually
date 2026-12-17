@@ -130,7 +130,7 @@ button svg { flex-shrink: 0; }
 .notion-page > .nb-editor { flex: 1 0 auto; padding-top: 52px; }
 .notion-page .nb-block[id] { scroll-margin-top: 64px; }
 .document-body { max-width: 800px; padding: 68px 35px 140px; margin: 0 auto; font-size: 17px; line-height: 1.85; overflow-wrap: anywhere; }
-.outline { width: 214px; flex-shrink: 0; border-right: 1px solid var(--line); padding: 25px 14px; overflow-y: auto; }
+.outline { width: 240px; flex-shrink: 0; border-left: 1px solid var(--line); padding: 25px 14px; overflow-y: auto; }
 .outline-label { font-size: 11px; color: var(--muted); padding-left: 12px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .outline nav { display: flex; flex-direction: column; }
 .outline nav button { width: 100%; border: 0; padding: 7px 10px; background: transparent; text-align: left; font-size: 12px; line-height: 1.6; color: var(--secondary); border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -184,7 +184,7 @@ button svg { flex-shrink: 0; }
 .recent-empty { margin: 0; padding: 12px 10px; color: var(--secondary); font-size: 13px; line-height: 1.8; background: var(--surface-muted); border-radius: 7px; }
 
 /* Recent-file sidebar: left of the outline, values from the approved mockup. */
-.recent-sidebar { width: 248px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--surface-muted); padding: 16px 10px; overflow-y: auto; }
+.recent-sidebar { width: 248px; flex-shrink: 0; background: var(--surface-muted); padding: 16px 10px; overflow-y: auto; }
 .recent-sidebar-label { display: flex; justify-content: space-between; padding: 0 10px 8px; font-size: 11px; color: var(--muted); }
 .recent-sidebar-empty { margin: 0; padding: 4px 10px; font-size: 12px; line-height: 1.7; color: var(--muted); }
 .recent-row { position: relative; border-radius: 6px; }
@@ -216,3 +216,9 @@ article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
 .image-viewer-step { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; z-index: 1; }
 .image-viewer-step.previous { left: 16px; }
 .image-viewer-step.next { right: 16px; }
+
+/* Side panel borders that resize the panel (recent files on the left, outline on the right). */
+.panel-resizer { position: relative; flex: none; width: 1px; background: var(--line); cursor: col-resize; z-index: 2; }
+.panel-resizer::before { content: ''; position: absolute; inset: 0 -4px; }
+.panel-resizer:hover, .panel-resizer:focus-visible, .resizing-panel .panel-resizer { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 0; }
+.resizing-panel, .resizing-panel * { cursor: col-resize !important; user-select: none !important; }
