@@ -7,7 +7,7 @@ import App from './App';
 const mock = vi.hoisted(() => ({
   native: true,
   file: { path: 'C:\\Users\\User\\Documents\\문서.md', name: '문서.md', content: '# 문서\n', revision: 'r1' },
-  takePendingPaths: vi.fn(), openPath: vi.fn(), pickAndOpen: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), windowShortcut: vi.fn(),
+  takePendingPaths: vi.fn(), openPath: vi.fn(), pickAndOpen: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), windowShortcut: vi.fn(), newWindow: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 vi.mock('./notion/NotionEditor', () => ({ NotionEditor: () => <div aria-label="문서 화면 테스트" /> }));
@@ -20,6 +20,7 @@ vi.mock('./native', () => ({
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], focusOpenPath: async () => false, newWindow: mock.newWindow, tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 let host: HTMLDivElement;
@@ -37,6 +38,7 @@ beforeEach(() => {
   mock.pickAndOpen.mockResolvedValue(null);
   mock.saveDocumentAs.mockResolvedValue(null);
   mock.windowShortcut.mockResolvedValue(undefined);
+  mock.confirmClose.mockResolvedValue(undefined); mock.newWindow.mockResolvedValue(undefined);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   window.requestAnimationFrame = callback => { callback(0); return 0; };
   HTMLElement.prototype.scrollTo = vi.fn();
@@ -53,10 +55,10 @@ async function press(init: KeyboardEventInit) {
   view.removeEventListener('keydown', reached);
   return { event, reached: reached.mock.calls.length > 0 };
 }
-const status = () => host.querySelector('.status-bar')?.textContent ?? '';
+const status = () => host.querySelector('.tab-page:not(.inactive) .status-bar')?.textContent ?? '';
 
 describe('Windows app keys (no native menu)', () => {
-  it('Ctrl+O, Ctrl+Shift+S, Ctrl+N and Ctrl+S run the app actions; Ctrl+W and Ctrl+Q close and quit through the app', async () => {
+  it('Ctrl+O, Ctrl+Shift+S, Ctrl+T, Ctrl+N and Ctrl+S run the app actions; Ctrl+W closes the tab, Ctrl+Shift+W and Ctrl+Q close and quit through the app', async () => {
     await act(async () => { root.render(<App />); });
     expect(mock.openPath).toHaveBeenCalledWith(mock.file.path);
     let chord = await press({ key: 'o', ctrlKey: true });
@@ -67,10 +69,17 @@ describe('Windows app keys (no native menu)', () => {
     expect(mock.saveDocumentAs).toHaveBeenLastCalledWith(mock.file.content, mock.file.path);
     expect(chord.reached).toBe(false); // Ctrl+Shift+S is also the editor's strikethrough
     await press({ key: 'n', ctrlKey: true });
+    expect(mock.newWindow).toHaveBeenCalledOnce(); // Ctrl+N is a new window, as in Chrome
+    await press({ key: 't', ctrlKey: true });
     expect(status()).toContain('새 문서 · 아직 저장하지 않음');
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
     await press({ key: 's', ctrlKey: true });
     expect(mock.saveDocumentAs).toHaveBeenLastCalledWith('', '제목 없는 문서.md');
     chord = await press({ key: 'w', ctrlKey: true });
+    expect(chord.event.defaultPrevented).toBe(true);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    expect(status()).toContain('모든 변경 사항 저장됨');
+    chord = await press({ key: 'W', ctrlKey: true, shiftKey: true });
     expect(mock.windowShortcut).toHaveBeenLastCalledWith('close');
     expect(chord.event.defaultPrevented).toBe(true);
     chord = await press({ key: 'q', ctrlKey: true });
@@ -83,7 +92,7 @@ describe('Windows app keys (no native menu)', () => {
     await act(async () => { root.render(<App />); });
     for (const init of [
       { key: 'w', ctrlKey: true, isComposing: true }, { key: 'q', ctrlKey: true, repeat: true }, { key: 'w', ctrlKey: true, altKey: true },
-      { key: 'w', ctrlKey: true, metaKey: true }, { key: 'w', ctrlKey: true, shiftKey: true }, { key: 'o', ctrlKey: true, isComposing: true },
+      { key: 'w', ctrlKey: true, metaKey: true }, { key: 'q', ctrlKey: true, shiftKey: true }, { key: 'o', ctrlKey: true, isComposing: true },
     ]) {
       const chord = await press(init);
       expect(chord.event.defaultPrevented, JSON.stringify(init)).toBe(false);
@@ -95,10 +104,11 @@ describe('Windows app keys (no native menu)', () => {
     await press({ key: 'w', ctrlKey: true });
     await press({ key: 'o', ctrlKey: true });
     window.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-    expect(mock.windowShortcut).not.toHaveBeenCalled();
+    expect(mock.confirmClose).not.toHaveBeenCalled();
     expect(mock.pickAndOpen).not.toHaveBeenCalled();
-    await press({ key: 'w', ctrlKey: true });
-    expect(mock.windowShortcut).toHaveBeenCalledExactlyOnceWith('close');
+    await press({ key: 'w', ctrlKey: true }); // the last tab closes the window
+    expect(mock.confirmClose).toHaveBeenCalledExactlyOnceWith(true);
+    expect(mock.windowShortcut).not.toHaveBeenCalled();
   });
 
   it('the browser preview on Windows leaves Ctrl+W and Ctrl+Q to the browser', async () => {
@@ -111,10 +121,10 @@ describe('Windows app keys (no native menu)', () => {
   it('on macOS the native menu keeps owning the keys and labels stay in Mac notation', async () => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
     await act(async () => { root.render(<App />); });
-    for (const key of ['o', 's', 'n', 'w', 'q']) expect((await press({ key, metaKey: true })).event.defaultPrevented).toBe(false);
+    for (const key of ['o', 's', 'n', 't', 'w', 'q']) expect((await press({ key, metaKey: true })).event.defaultPrevented).toBe(false);
     expect(mock.pickAndOpen).not.toHaveBeenCalled();
     expect(mock.windowShortcut).not.toHaveBeenCalled();
-    expect(host.querySelector('.new-button')!.getAttribute('title')).toBe('새로 만들기 (⌘N)');
+    expect(host.querySelector('.new-button')!.getAttribute('title')).toBe('새로 만들기 (⌘T)');
     expect(host.querySelector('[aria-label="새로고침"]')!.getAttribute('aria-keyshortcuts')).toBe('Meta+R');
   });
 });
@@ -125,7 +135,7 @@ describe('Windows labels and paths', () => {
     await act(async () => { root.render(<App />); });
     const title = (selector: string) => host.querySelector(selector)!.getAttribute('title');
     expect(title('.sidebar-toggle')).toBe('사이드바 (Ctrl+\\)');
-    expect(title('.new-button')).toBe('새로 만들기 (Ctrl+N)');
+    expect(title('.new-button')).toBe('새로 만들기 (Ctrl+T)');
     expect(title('.open-button')).toBe('열기 (Ctrl+O)');
     expect(title('.save-button')).toBe('저장하기 (Ctrl+S)');
     expect(title('[aria-label="찾기"]')).toBe('찾기 (Ctrl+F)');

@@ -2,6 +2,7 @@ mod clipboard;
 mod document;
 mod shared;
 mod linked;
+mod tabs;
 #[cfg(any(windows, test))]
 mod windows_webview;
 
@@ -24,6 +25,7 @@ struct AppState {
     documents: Mutex<DocumentStore>,
     pending_paths: Mutex<HashMap<String, Vec<String>>>,
     shared: Mutex<shared::SharedHub>,
+    tabs: Mutex<tabs::TabRegistry>,
     next_window: AtomicU64,
     quitting: Mutex<Option<Vec<String>>>,
     allow_exit: AtomicBool,
@@ -242,8 +244,18 @@ async fn open_external(url: String) -> Result<(), FileError> {
     ))
 }
 
+// A file already open in a tab goes to that tab (in whichever window); the rest open in the active window.
 fn queue_paths(app: &AppHandle, paths: impl IntoIterator<Item = PathBuf>) {
-    if let Some(label) = linked::active_label(app) { queue_paths_to(app, &label, paths); }
+    let mut rest = Vec::new();
+    for path in paths {
+        // Tabs report canonical paths (the form open_path returns).
+        let canonical = dunce::canonicalize(&path).unwrap_or_else(|_| path.clone());
+        match canonical.to_str().and_then(|text| tabs::owner_of(app, text, None).map(|owner| (owner, text.to_owned()))) {
+            Some((owner, text)) => tabs::focus_path(app, &owner, &text),
+            None => rest.push(path),
+        }
+    }
+    if let Some(label) = linked::active_label(app) { queue_paths_to(app, &label, rest); }
 }
 
 fn queue_paths_to(app: &AppHandle, label: &str, paths: impl IntoIterator<Item = PathBuf>) {
@@ -314,7 +326,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "파일",
         true,
         &[
-            &MenuItem::with_id(app, "new", "새 문서", true, Some("CmdOrCtrl+N"))?,
+            &MenuItem::with_id(app, "new", "새 탭", true, Some("CmdOrCtrl+T"))?,
+            &MenuItem::with_id(app, "new-window", "새 창", true, Some("CmdOrCtrl+N"))?,
             &MenuItem::with_id(app, "open", "열기…", true, Some("CmdOrCtrl+O"))?,
             &MenuItem::with_id(app, "reload", "새로고침", true, Some("CmdOrCtrl+R"))?,
             &MenuItem::with_id(app, "duplicate", "같은 문서 새 창", true, None::<&str>)?,
@@ -328,7 +341,9 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 Some("CmdOrCtrl+Shift+S"),
             )?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "close", "닫기", true, Some("CmdOrCtrl+W"))?,
+            &MenuItem::with_id(app, "close-tab", "탭 닫기", true, Some("CmdOrCtrl+W"))?,
+            &MenuItem::with_id(app, "close", "창 닫기", true, Some("CmdOrCtrl+Shift+W"))?,
+            &MenuItem::with_id(app, "reopen-tab", "닫은 탭 다시 열기", true, Some("CmdOrCtrl+Shift+T"))?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -375,6 +390,9 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::minimize(app, Some("최소화"))?,
             &PredefinedMenuItem::maximize(app, Some("확대/축소"))?,
             &PredefinedMenuItem::fullscreen(app, Some("전체 화면 시작"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "next-tab", "다음 탭", true, Some("CmdOrCtrl+Shift+]"))?,
+            &MenuItem::with_id(app, "previous-tab", "이전 탭", true, Some("CmdOrCtrl+Shift+["))?,
         ],
     )?;
     Menu::with_items(app, &[&application, &file, &edit, &view, &window])
@@ -410,6 +428,11 @@ pub fn run() {
             linked::shared_discard,
             linked::shared_detach,
             linked::window_shortcut,
+            tabs::report_tabs,
+            tabs::take_tab_seeds,
+            tabs::focus_open_path,
+            tabs::new_window,
+            tabs::tab_drag_start,
             open_external,
             clipboard::clipboard_write_rich,
             clipboard::clipboard_read_rich,
@@ -430,7 +453,7 @@ pub fn run() {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "quit" => linked::request_quit(app),
             "close" => { if let Some(label) = linked::active_label(app) { linked::request_close(app, &label); } },
-            action @ ("new" | "open" | "reload" | "duplicate" | "find" | "save" | "save-as" | "toggle-edit" | "sidebar" | "zoom-in" | "zoom-out" | "zoom-reset") => {
+            action @ ("new" | "new-window" | "close-tab" | "reopen-tab" | "next-tab" | "previous-tab" | "open" | "reload" | "duplicate" | "find" | "save" | "save-as" | "toggle-edit" | "sidebar" | "zoom-in" | "zoom-out" | "zoom-reset") => {
                 if let Some(label) = linked::active_label(app) { let _ = app.emit_to(&label, "menu-action", action); }
             }
             _ => {}
@@ -443,6 +466,7 @@ pub fn run() {
             tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                 queue_paths_to(window.app_handle(), window.label(), paths.clone());
             }
+            tauri::WindowEvent::Focused(true) => tabs::focused(window.app_handle(), window.label()),
             tauri::WindowEvent::Destroyed => linked::destroyed(window.app_handle(), window.label()),
             _ => {}
         })

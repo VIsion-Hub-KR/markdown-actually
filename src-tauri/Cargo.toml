@@ -1,6 +1,6 @@
 [package]
 name = "markdown-actually"
-version = "0.2.0"
+version = "0.3.0"
 description = "A local Markdown reading and editing app"
 authors = ["Vision Hub"]
 edition = "2021"
@@ -17,6 +17,7 @@ tauri-build = { version = "=2.6.3", features = [] }
 tauri = { version = "=2.11.6", features = [] }
 tauri-plugin-dialog = "=2.7.3"
 serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.154"
 sha2 = "0.10"
 tempfile = "3"
 base64 = "0.22"
@@ -28,11 +29,11 @@ dunce = "=1.0.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSPasteboardItem"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSPasteboardItem", "NSEvent"] }
 
 # Windows: native clipboard, link opening, WebView2 settings and file-open forwarding.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
 webview2-com = "=0.38.2"
 windows = "=0.61.3"
 tauri-plugin-single-instance = "=2.4.5"

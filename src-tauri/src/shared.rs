@@ -146,6 +146,27 @@ impl SharedHub {
         Ok(state.clone())
     }
 
+    // A tab moved to another window keeps its place in the group under its new view id.
+    pub fn rename(&mut self, from: &str, to: &str) -> Option<SharedSnapshot> {
+        if from == to || self.windows.contains_key(to) { return None; }
+        let id = self.windows.remove(from)?;
+        self.windows.insert(to.to_owned(), id.clone());
+        let state = self.groups.get_mut(&id)?;
+        for member in state.members.iter_mut().filter(|member| *member == from) { *member = to.to_owned(); }
+        if state.editor.as_deref() == Some(from) { state.editor = Some(to.to_owned()); }
+        if state.pending.as_deref() == Some(from) { state.pending = Some(to.to_owned()); }
+        state.version += 1;
+        Some(state.clone())
+    }
+
+    // Views are "<window label>/<tab id>".
+    pub fn views_of(&self, window: &str) -> Vec<String> {
+        let prefix = format!("{window}/");
+        let mut views: Vec<_> = self.windows.keys().filter(|view| view.starts_with(&prefix)).cloned().collect();
+        views.sort();
+        views
+    }
+
     pub fn detach(&mut self, window: &str) -> Option<SharedSnapshot> {
         let id = self.windows.remove(window)?;
         let state = self.groups.get_mut(&id)?;
@@ -227,6 +248,18 @@ mod tests {
         hub.update("main", initial.epoch, "새 입력".into()).unwrap();
         assert!(hub.replace("main", initial.version, data()).is_err());
         assert_eq!(hub.get("main").unwrap().data.draft, "새 입력");
+    }
+
+    #[test]
+    fn a_moved_tab_keeps_its_role_under_the_new_view() {
+        let mut hub = SharedHub::default();
+        hub.duplicate("main/1", "linked-1/1", data(), true).unwrap();
+        let moved = hub.rename("main/1", "linked-2/m1").unwrap();
+        assert_eq!(moved.editor.as_deref(), Some("linked-2/m1"));
+        assert!(moved.members.contains(&"linked-2/m1".to_owned()) && !moved.members.contains(&"main/1".to_owned()));
+        assert!(hub.get("main/1").is_none());
+        assert_eq!(hub.views_of("linked-2"), vec!["linked-2/m1".to_owned()]);
+        assert!(hub.views_of("linked").is_empty());
     }
 
     #[test]

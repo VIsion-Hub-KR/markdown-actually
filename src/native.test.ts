@@ -28,10 +28,17 @@ describe('native targeted window events', () => {
   });
   it('delivers shared updates and handoff requests only to addressed windows', async () => {
     const main = vi.fn(), mainYield = vi.fn(), child = vi.fn(), childYield = vi.fn();
-    await onSharedDocument(main, mainYield); bus.label = 'linked-1'; await onSharedDocument(child, childYield);
-    emitTo('main', 'shared-yield', null); emitTo('linked-1', 'shared-document', { version: 1 });
+    await onSharedDocument('main/1', main, mainYield); bus.label = 'linked-1'; await onSharedDocument('linked-1/1', child, childYield);
+    emitTo('main', 'shared-yield', 'main/1'); emitTo('linked-1', 'shared-document', { view: 'linked-1/1', snapshot: { version: 1 } });
     expect(mainYield).toHaveBeenCalledOnce(); expect(childYield).not.toHaveBeenCalled();
     expect(child).toHaveBeenCalledWith({ version: 1 }); expect(main).not.toHaveBeenCalled();
+  });
+  it('delivers shared events only to the addressed tab of a window', async () => {
+    const first = vi.fn(), second = vi.fn(), firstYield = vi.fn(), secondYield = vi.fn();
+    await onSharedDocument('main/1', first, firstYield); await onSharedDocument('main/2', second, secondYield);
+    emitTo('main', 'shared-document', { view: 'main/2', snapshot: { version: 3 } }); emitTo('main', 'shared-yield', 'main/1');
+    expect(second).toHaveBeenCalledWith({ version: 3 }); expect(first).not.toHaveBeenCalled();
+    expect(firstYield).toHaveBeenCalledOnce(); expect(secondYield).not.toHaveBeenCalled();
   });
   it('does not drain another window pending-open queue', async () => {
     await onOpenPaths(vi.fn()); bus.label = 'linked-1'; await onOpenPaths(vi.fn());

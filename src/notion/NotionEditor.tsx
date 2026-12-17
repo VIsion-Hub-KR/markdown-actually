@@ -148,7 +148,8 @@ export function NotionEditor({ source, onChange, onError, onSnapshotReady, edita
       event.preventDefault();
       let id = href.slice(1);
       try { id = decodeURIComponent(id); } catch { /* A malformed fragment remains literal. */ }
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Look only inside this page: other tabs keep their own pages (and heading ids) mounted.
+      Array.from(docRef.current.querySelectorAll('[id]')).find(element => element.id === id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (onLinkRef.current) {
       event.preventDefault();
       onLinkRef.current(href);

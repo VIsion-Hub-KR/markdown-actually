@@ -83,26 +83,42 @@ export async function windowShortcut(action: 'close' | 'quit'): Promise<void> {
 }
 
 export function windowLabel(): string { return isNative() ? getCurrentWindow().label : 'browser'; }
-export async function sharedSnapshot(): Promise<SharedSnapshot | null> { return isNative() ? invoke('shared_snapshot') : null; }
-export async function duplicateWindow(data: SharedData, editing: boolean): Promise<SharedSnapshot> { requireNative(); return invoke('duplicate_window', { data, editing }); }
-export async function sharedUpdate(epoch: number, draft: string): Promise<SharedSnapshot> { return invoke('shared_update', { epoch, draft }); }
-export async function sharedRequestEdit(): Promise<SharedSnapshot> { return invoke('shared_request_edit'); }
-export async function sharedCancelRequest(): Promise<SharedSnapshot> { return invoke('shared_cancel_request'); }
-export async function sharedYield(epoch: number, draft: string): Promise<SharedSnapshot> { return invoke('shared_yield', { epoch, draft }); }
-export async function sharedRelease(): Promise<SharedSnapshot> { return invoke('shared_release'); }
-export async function sharedCommit(document: NativeDocument, savedDraft: string): Promise<SharedSnapshot> { return invoke('shared_commit', { document, savedDraft }); }
-export async function sharedReplace(version: number, data: SharedData): Promise<SharedSnapshot> { return invoke('shared_replace', { version, data }); }
-export async function sharedDiscard(): Promise<SharedSnapshot> { return invoke('shared_discard'); }
-export async function sharedDetach(discardApproved = false): Promise<void> { return invoke('shared_detach', { discardApproved }); }
+// Shared-document commands name the tab ("view", "<window label>/<tab id>") they act for.
+export async function sharedSnapshot(view: string): Promise<SharedSnapshot | null> { return isNative() ? invoke('shared_snapshot', { view }) : null; }
+export async function duplicateWindow(view: string, data: SharedData, editing: boolean): Promise<SharedSnapshot> { requireNative(); return invoke('duplicate_window', { view, data, editing }); }
+export async function sharedUpdate(view: string, epoch: number, draft: string): Promise<SharedSnapshot> { return invoke('shared_update', { view, epoch, draft }); }
+export async function sharedRequestEdit(view: string): Promise<SharedSnapshot> { return invoke('shared_request_edit', { view }); }
+export async function sharedCancelRequest(view: string): Promise<SharedSnapshot> { return invoke('shared_cancel_request', { view }); }
+export async function sharedYield(view: string, epoch: number, draft: string): Promise<SharedSnapshot> { return invoke('shared_yield', { view, epoch, draft }); }
+export async function sharedRelease(view: string): Promise<SharedSnapshot> { return invoke('shared_release', { view }); }
+export async function sharedCommit(view: string, document: NativeDocument, savedDraft: string): Promise<SharedSnapshot> { return invoke('shared_commit', { view, document, savedDraft }); }
+export async function sharedReplace(view: string, version: number, data: SharedData): Promise<SharedSnapshot> { return invoke('shared_replace', { view, version, data }); }
+export async function sharedDiscard(view: string): Promise<SharedSnapshot> { return invoke('shared_discard', { view }); }
+export async function sharedDetach(view: string, discardApproved = false): Promise<void> { return invoke('shared_detach', { view, discardApproved }); }
 export async function cancelQuit(): Promise<void> { if (isNative()) await invoke('cancel_quit'); }
-export async function onSharedDocument(callback: (snapshot: SharedSnapshot) => void, yieldEditor: () => void): Promise<() => void> {
+export async function onSharedDocument(view: string, callback: (snapshot: SharedSnapshot) => void, yieldEditor: () => void): Promise<() => void> {
   if (!isNative()) return () => {};
-  const stopDocument = await listen<SharedSnapshot>('shared-document', event => callback(event.payload), { target: windowLabel() });
-  const stopYield = await listen('shared-yield', yieldEditor, { target: windowLabel() });
+  const stopDocument = await listen<{ view: string; snapshot: SharedSnapshot }>('shared-document', event => { if (event.payload.view === view) callback(event.payload.snapshot); }, { target: windowLabel() });
+  const stopYield = await listen<string>('shared-yield', event => { if (event.payload === view) yieldEditor(); }, { target: windowLabel() });
   const stopFocus = await getCurrentWindow().onFocusChanged(event => {
-    if (event.payload) void sharedSnapshot().then(snapshot => { if (snapshot) callback(snapshot); }).catch(() => {});
+    if (event.payload) void sharedSnapshot(view).then(snapshot => { if (snapshot) callback(snapshot); }).catch(() => {});
   });
   return () => { stopDocument(); stopYield(); stopFocus(); };
+}
+
+// Tabs. A seed is a tab's whole state, handed to another window when the tab moves there.
+export async function reportTabs(paths: string[], stripTop: number, stripBottom: number): Promise<void> { if (isNative()) await invoke('report_tabs', { paths, stripTop, stripBottom }); }
+export async function takeTabSeeds<T>(): Promise<T[]> { return isNative() ? invoke('take_tab_seeds') : []; }
+// True when another window already shows the file; that window comes forward with the tab.
+export async function focusOpenPath(path: string): Promise<boolean> { return isNative() ? invoke('focus_open_path', { path }) : false; }
+export async function newWindow(): Promise<void> { requireNative(); await invoke('new_window'); }
+// Native code takes over the drag (as Chrome does): it follows the real cursor and mouse button across windows.
+// anchor: where the cursor sits on the tab, as a point in a fresh window's page (CSS px).
+export async function tabDragStart(tab: string, seed: unknown, anchorX: number, anchorY: number, onlyTab: boolean): Promise<void> {
+  if (isNative()) await invoke('tab_drag_start', { tab, seed, anchorX, anchorY, onlyTab });
+}
+export async function onWindowEvent<T>(name: 'focus-path' | 'tabs-incoming' | 'tab-drag-move' | 'tab-drag-leave' | 'tab-drag-end', callback: (payload: T) => void): Promise<() => void> {
+  return isNative() ? listen<T>(name, event => callback(event.payload), { target: windowLabel() }) : () => {};
 }
 
 export async function openExternal(url: string): Promise<void> {

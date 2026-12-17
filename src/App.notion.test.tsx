@@ -22,6 +22,7 @@ vi.mock('./native', () => ({
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 // BOM, CRLF, extra blank lines and trailing spaces: the editor's own serialization would not give these bytes back.
@@ -158,7 +159,9 @@ describe('App with the Notion editor', () => {
     expect(document.getElementById('개요')!.scrollIntoView).toHaveBeenCalled();
     await link('다음 문서');
     expect(mock.openPath).toHaveBeenLastCalledWith('/다음 문서.md');
-    expect(host.querySelector('article .nb-heading')?.textContent).toBe('다음 문서');
+    // A linked document opens in its own tab next to this one.
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(host.querySelector('.tab-page:not(.inactive) article .nb-heading')?.textContent).toBe('다음 문서');
   });
 
   it('search skips closed toggle children until the toggle opens; dark theme reaches the editor', async () => {
@@ -203,6 +206,8 @@ describe('App with the Notion editor', () => {
     // Reading: the wiki link opens `다른 문서.md` next to the document.
     await act(async () => { wiki().click(); });
     expect(mock.openPath).toHaveBeenLastCalledWith('/docs/다른 문서.md');
-    expect(host.querySelector('article .nb-heading')?.textContent).toBe('다른 문서');
+    // A linked document opens in its own tab next to this one.
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(host.querySelector('.tab-page:not(.inactive) article .nb-heading')?.textContent).toBe('다른 문서');
   });
 });
