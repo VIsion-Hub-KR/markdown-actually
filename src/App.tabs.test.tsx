@@ -125,6 +125,8 @@ describe('moving between tabs', () => {
     event = await key({ key: '5', code: 'Digit5', metaKey: true });
     expect(activeName()).toBe('a'); expect(event.defaultPrevented).toBe(true);
     expect(shown()).toBe('# a\n');
+    await key({ key: '2', code: '', ctrlKey: true }); // a key without a position (Windows IME, injected input)
+    expect(activeName()).toBe('b');
   });
 
   it('Ctrl+Tab, Ctrl+Shift+Tab, ⌘⇧] / ⌘⇧[ and the Window menu step through tabs and wrap around', async () => {

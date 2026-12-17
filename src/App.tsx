@@ -280,7 +280,8 @@ export default function App() {
         return;
       }
       // ⌘1–⌘9 pick a tab; Ctrl+Tab and ⌘⇧] / ⌘⇧[ step through tabs (as in Chrome).
-      const digit = /^Digit([1-9])$/.exec(event.code);
+      // The key position first (any layout); its character when a key arrives without one (some IMEs, injected keys).
+      const digit = /^Digit([1-9])$/.exec(event.code) ?? (event.code ? null : /^([1-9])$/.exec(event.key));
       if (command && !event.shiftKey && digit) { own(); if (!event.repeat) h.goToDigit(Number(digit[1])); return; }
       if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) { own(); h.cycle(event.shiftKey ? -1 : 1); return; }
       if (command && event.shiftKey && (event.code === 'BracketRight' || event.code === 'BracketLeft')) { own(); h.cycle(event.code === 'BracketRight' ? 1 : -1); return; }
