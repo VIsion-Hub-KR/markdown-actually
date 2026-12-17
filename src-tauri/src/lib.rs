@@ -202,6 +202,85 @@ fn existing_paths(paths: Vec<String>) -> Vec<bool> {
         .collect()
 }
 
+// A linked local file or folder (not Markdown): open it with the system's default app.
+// Programs and scripts are only shown in Finder / Explorer, so a click in a document never runs anything.
+fn runs_on_open(path: &Path) -> bool {
+    const RISKY: &[&str] = &[
+        "app", "command", "sh", "zsh", "bash", "csh", "tool", "terminal", "workflow", "scpt", "applescript", "pkg", "mpkg", "dmg", "jar", "py", "pl", "rb",
+        "exe", "com", "bat", "cmd", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "lnk", "hta", "cpl", "reg", "inf",
+    ];
+    let risky_extension = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| RISKY.contains(&ext.to_ascii_lowercase().as_str()));
+    #[cfg(unix)]
+    let executable = {
+        use std::os::unix::fs::PermissionsExt;
+        path.is_file() && path.extension().is_none() && std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
+    };
+    #[cfg(not(unix))]
+    let executable = false;
+    risky_extension || executable
+}
+
+#[tauri::command]
+async fn open_local(path: String, fragment: Option<String>) -> Result<(), FileError> {
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(FileError::new("INVALID_PATH", "링크 경로를 확인할 수 없습니다."));
+    }
+    if !path.exists() {
+        return Err(FileError::new("NOT_FOUND", format!("링크한 파일을 찾을 수 없습니다: {}", path.display())));
+    }
+    let reveal = runs_on_open(&path);
+    let web_page = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "html" | "htm" | "xhtml"));
+    let fragment = fragment.filter(|value| !value.is_empty() && !value.contains(char::is_whitespace));
+    tauri::async_runtime::spawn_blocking(move || open_with_system(&path, reveal, if web_page { fragment } else { None }))
+        .await
+        .map_err(|_| lock_error())?
+}
+
+#[cfg(target_os = "macos")]
+fn open_with_system(path: &Path, reveal: bool, fragment: Option<String>) -> Result<(), FileError> {
+    let mut command = std::process::Command::new("/usr/bin/open");
+    if reveal {
+        command.arg("-R").arg(path);
+    } else if let Some(fragment) = fragment {
+        // A web page keeps its #section only when the browser itself gets the file URL.
+        use objc2_app_kit::NSWorkspace;
+        use objc2_foundation::{NSString, NSURL};
+        let url = format!("file://{}#{fragment}", percent_encoding::utf8_percent_encode(&path.to_string_lossy(), FILE_URL_PATH));
+        let browser = NSURL::URLWithString(&NSString::from_str("https://example.com"))
+            .and_then(|probe| NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&probe))
+            .and_then(|app| app.path()).map(|app| app.to_string());
+        match browser { Some(app) => { command.arg("-a").arg(app).arg(url); } None => { command.arg(path); } }
+    } else {
+        command.arg(path);
+    }
+    let status = command.status().map_err(|e| FileError::new("OPEN_ERROR", format!("파일을 열지 못했습니다: {e}")))?;
+    if status.success() { Ok(()) } else { Err(FileError::new("OPEN_ERROR", "파일을 열지 못했습니다.")) }
+}
+
+#[cfg(target_os = "macos")]
+const FILE_URL_PATH: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS.add(b' ').add(b'"').add(b'#').add(b'%').add(b'<').add(b'>').add(b'?').add(b'`').add(b'{').add(b'}');
+
+#[cfg(windows)]
+fn open_with_system(path: &Path, reveal: bool, _fragment: Option<String>) -> Result<(), FileError> {
+    use windows_sys::Win32::{UI::Shell::ShellExecuteW, UI::WindowsAndMessaging::SW_SHOWNORMAL};
+    let wide = |text: &str| text.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let text = path.to_string_lossy();
+    // Explorer with the file selected for programs; the default app for everything else.
+    let (file, params) = if reveal { (wide("explorer.exe"), Some(wide(&format!("/select,\"{text}\"")))) } else { (wide(&text), None) };
+    let verb = wide("open");
+    let result = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), params.as_ref().map_or(std::ptr::null(), |p| p.as_ptr()), std::ptr::null(), SW_SHOWNORMAL)
+    };
+    if result as usize <= 32 { return Err(FileError::new("OPEN_ERROR", "파일을 열지 못했습니다.")); }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn open_with_system(_path: &Path, _reveal: bool, _fragment: Option<String>) -> Result<(), FileError> {
+    Err(FileError::new("UNSUPPORTED_PLATFORM", "이 운영체제에서는 파일을 열 수 없습니다."))
+}
+
 #[tauri::command]
 async fn open_external(url: String) -> Result<(), FileError> {
     let parsed = tauri::Url::parse(&url)
@@ -434,6 +513,7 @@ pub fn run() {
             tabs::new_window,
             tabs::tab_drag_start,
             open_external,
+            open_local,
             clipboard::clipboard_write_rich,
             clipboard::clipboard_read_rich,
         ])
@@ -492,7 +572,22 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::existing_paths;
+    use super::{existing_paths, runs_on_open};
+
+    #[test]
+    fn linked_programs_and_scripts_are_only_revealed() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["run.command", "Setup.EXE", "x.sh", "a.app", "s.ps1"] { assert!(runs_on_open(&dir.path().join(name)), "{name}"); }
+        for name in ["page.html", "doc.pdf", "그림.png", "notes.txt"] { assert!(!runs_on_open(&dir.path().join(name)), "{name}"); }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let tool = dir.path().join("tool");
+            std::fs::write(&tool, "#!/bin/sh\n").unwrap();
+            std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(runs_on_open(&tool));
+        }
+    }
     use std::{fs, path::Path};
 
     fn text(path: &Path) -> String {

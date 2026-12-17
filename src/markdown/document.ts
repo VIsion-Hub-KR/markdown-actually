@@ -28,14 +28,24 @@ export function richEditLimitations(_source: string): string[] {
 }
 
 export function resolveDocumentLink(documentPath: string, href: string): string | null {
-  if (/^[a-z][\w+.-]*:/i.test(href) || href.startsWith('//')) return null;
+  const target = resolveLocalLink(documentPath, href);
+  return target && isMarkdownPath(target.path) ? target.path : null;
+}
+
+export const isMarkdownPath = (path: string) => /\.(?:md|markdown)$/i.test(path);
+
+/** A relative or absolute link to a local file or folder: its path and the `#fragment` (without `#`, still encoded). */
+export function resolveLocalLink(documentPath: string, href: string): { path: string; fragment: string | null } | null {
+  if (/^[a-z][\w+.-]*:/i.test(href) || href.startsWith('//') || href.startsWith('#')) return null;
+  const hash = href.indexOf('#');
+  const fragment = hash === -1 ? null : href.slice(hash + 1) || null;
   const clean = href.split(/[?#]/)[0];
-  if (!/\.(?:md|markdown)$/i.test(clean)) return null;
+  if (!clean) return null;
   let decoded: string;
   try { decoded = decodeURIComponent(clean); } catch { return null; }
-  if (isWindowsPath(documentPath)) return resolveWindowsLink(documentPath, decoded);
+  if (isWindowsPath(documentPath)) { const path = resolveWindowsLink(documentPath, decoded); return path ? { path, fragment } : null; }
   const parts = (decoded.startsWith('/') ? decoded : `${documentPath.slice(0, documentPath.lastIndexOf('/'))}/${decoded}`).split('/');
-  return '/' + normalizePath(parts).join('/');
+  return { path: '/' + normalizePath(parts).join('/'), fragment };
 }
 
 function normalizePath(parts: string[]): string[] {

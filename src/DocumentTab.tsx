@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEv
 import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, X } from 'lucide-react';
 import { FindBar } from './components/FindBar';
 import { ImageViewer, type ViewerImage } from './components/ImageViewer';
-import { applyUserEdit, editorText, resolveDocumentLink, richEditLimitations } from './markdown/document';
+import { applyUserEdit, editorText, isMarkdownPath, resolveLocalLink, richEditLimitations } from './markdown/document';
 import type { DocumentHeading } from './notion/editor/headingAnchors';
 import { EXAMPLE_MARKDOWN } from './fixtures/example';
 import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument } from './native';
@@ -507,9 +507,12 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
       return;
     }
     const path = current.current?.document?.path;
-    const target = path ? resolveDocumentLink(path, href) : null;
-    if (target && isNative()) await openPaths([target]);
-    else setNotice({ kind: 'info', message: `이 링크는 현재 화면에서 열 수 없습니다: ${href}` });
+    const target = path ? resolveLocalLink(path, href) : null;
+    if (target && isNative()) {
+      // Markdown opens in a tab; any other local file or folder in its default app.
+      if (isMarkdownPath(target.path)) await openPaths([target.path]);
+      else await native.openLocal(target.path, target.fragment).catch(showError);
+    } else setNotice({ kind: 'info', message: `이 링크는 현재 화면에서 열 수 없습니다: ${href}` });
   }
 
   return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true}>
