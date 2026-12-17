@@ -200,3 +200,19 @@ button svg { flex-shrink: 0; }
 .recent-row.missing .recent-name { color: var(--muted); text-decoration: line-through; }
 .recent-forget { position: absolute; top: 5px; right: 6px; width: 24px; height: 24px; color: var(--muted); opacity: 0; }
 .recent-row:hover .recent-forget, .recent-row:focus-within .recent-forget { opacity: 1; }
+
+/* Image view: a document image large over the page (Notion-style). */
+article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
+.image-viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: rgb(15 15 15 / .86); color: #fff; }
+.image-viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 56px 72px 12px; overflow: hidden; }
+.image-viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 3px; box-shadow: 0 8px 40px rgb(0 0 0 / .45); cursor: zoom-in; background: #fff; }
+.image-viewer-stage.actual { display: block; overflow: auto; text-align: center; }
+.image-viewer-stage.actual img { max-width: none; max-height: none; cursor: zoom-out; }
+.image-viewer-caption { display: flex; justify-content: center; gap: 14px; padding: 10px 24px 18px; font-size: 13px; color: rgb(255 255 255 / .82); }
+.image-viewer-count { color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
+.image-viewer button { border: 0; background: rgb(255 255 255 / .1); color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+.image-viewer button:hover { background: rgb(255 255 255 / .2); }
+.image-viewer-close { position: absolute; top: 14px; right: 16px; width: 36px; height: 36px; z-index: 1; }
+.image-viewer-step { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; z-index: 1; }
+.image-viewer-step.previous { left: 16px; }
+.image-viewer-step.next { right: 16px; }

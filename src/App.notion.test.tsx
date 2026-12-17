@@ -72,6 +72,34 @@ describe('App with the Notion editor', () => {
     expect(host.querySelector('.nb-handle, .nb-toolbar')).toBeNull();
   });
 
+  it('an image opens large: one click while reading, a double click while editing; Esc, × and the backdrop close it', async () => {
+    await act(async () => { root.render(<App />); });
+    const viewer = () => host.querySelector<HTMLElement>('[role="dialog"][aria-label="이미지 크게 보기"]');
+    const picture = () => doc().querySelector<HTMLImageElement>('.nb-block[data-type="image"] img')!;
+    await act(async () => { picture().click(); });
+    expect(viewer()?.querySelector('img')?.getAttribute('src')).toBe('asset://그림.png');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('닫기');
+    const big = viewer()!.querySelector('img')!;
+    await act(async () => { big.click(); });
+    expect(viewer()!.querySelector('.image-viewer-stage')!.classList.contains('actual')).toBe(true);
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    await act(async () => { window.dispatchEvent(esc); });
+    expect(viewer()).toBeNull();
+    expect(esc.defaultPrevented).toBe(true);
+    await act(async () => { picture().click(); });
+    await act(async () => { viewer()!.click(); }); // the backdrop
+    expect(viewer()).toBeNull();
+    await act(async () => { picture().click(); });
+    await act(async () => { host.querySelector<HTMLButtonElement>('.image-viewer-close')!.click(); });
+    expect(viewer()).toBeNull();
+    await menu('toggle-edit');
+    await act(async () => { picture().click(); });
+    expect(viewer()).toBeNull(); // one click selects the image block while editing
+    await act(async () => { picture().dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(viewer()).toBeTruthy();
+    expect(dirty()).toBe(false);
+  });
+
   it('"페이지 전체 복사" writes the whole page with its heading colors, while reading and while editing; a failure shows an error', async () => {
     mock.invoke.mockResolvedValue(undefined);
     await act(async () => { root.render(<App />); });
