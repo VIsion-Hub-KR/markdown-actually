@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, X } from 'lucide-react';
 import { FindBar } from './components/FindBar';
+import { ImageViewer, type ViewerImage } from './components/ImageViewer';
 import { applyUserEdit, editorText, resolveDocumentLink, richEditLimitations } from './markdown/document';
 import type { DocumentHeading } from './notion/editor/headingAnchors';
 import { EXAMPLE_MARKDOWN } from './fixtures/example';
@@ -58,6 +59,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
   const [session, setSession] = useState<Session | null>(() => sessionFromSeed(seed));
   const [mode, setMode] = useState<Mode>(() => (seed?.session ? seed.mode ?? 'read' : 'read'));
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [viewer, setViewer] = useState<{ images: ViewerImage[]; start: number } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [headings, setHeadings] = useState<DocumentHeading[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -409,6 +411,16 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
     const field = rootRef.current?.querySelector<HTMLInputElement>('[aria-label="문서에서 찾기"]');
     field?.focus({ preventScroll: true }); field?.select();
   };
+  // Document images open large: one click while reading, a double click while editing (one click selects the block).
+  function viewImage(target: EventTarget, editing: boolean) {
+    if ((mode === 'edit') !== editing || mode === 'source') return false;
+    const picked = (target as Element).closest?.('.nb-block[data-type="image"] img');
+    const all = Array.from(scrollRef.current?.querySelectorAll<HTMLImageElement>('.nb-block[data-type="image"] img') ?? []).filter(img => img.getAttribute('src'));
+    const start = all.indexOf(picked as HTMLImageElement);
+    if (start === -1) return false;
+    setViewer({ images: all.map(img => ({ src: img.getAttribute('src')!, caption: img.closest<HTMLElement>('.nb-image')?.dataset.caption ?? '' })), start });
+    return true;
+  }
   const toggleSidebar = shell.toggleSidebar;
   actionRef.current = {
     find, save, close, toggleEditing, reload, duplicate, yieldEditor, install, seed: tabSeed,
@@ -539,7 +551,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
         return <div key={file.path} className={`recent-row ${isCurrent ? 'current' : ''} ${missing ? 'missing' : ''}`}><button className="recent-open" title={missing ? '파일을 찾을 수 없습니다. 옮겼거나 지웠을 수 있습니다.' : file.path} aria-current={isCurrent ? 'true' : undefined} disabled={missing} onClick={() => { if (!isCurrent) void openPaths([file.path]); }}><FileText size={16} /><span><span className="recent-name">{file.name}</span><small>{missing ? '파일을 찾을 수 없음' : folderLabel(file.path)}</small></span></button>{!isCurrent && <button className="icon-button recent-forget" aria-label={`${file.name} 목록에서 빼기`} title="목록에서 빼기" onClick={() => shell.forgetRecent(file.path)}><X size={14} /></button>}</div>;
       })}</aside>}
       {outlineOpen && <aside className="outline" aria-label="문서 목차"><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} style={{ paddingLeft: `${12 + Math.max(heading.level - 1, 0) * 12}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
-      <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
+      <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
         {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
         {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
@@ -548,6 +560,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
     <footer className="status-bar"><span>{session ? (dirty ? '저장하지 않은 변경 사항' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span><span>{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
     </div>
 
+    {viewer && <ImageViewer images={viewer.images} start={viewer.start} onClose={() => setViewer(null)} />}
     {guardOpen && <div className="dialog-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-description"><div className="dialog-icon"><FileText size={25} /></div><h2 id="unsaved-title">변경 사항을 저장할까요?</h2><p id="unsaved-description">‘{current.current?.name}’에 저장하지 않은 변경 사항이 있습니다.</p><div className="dialog-actions"><button className="button" onClick={() => answerGuard(false)} autoFocus>취소</button><button className="button" onClick={() => answerGuard(true)}>저장하지 않음</button><button className="button primary" disabled={busy} onClick={async () => { if (await save()) answerGuard(true); }}>저장</button></div></section></div>}
     {conflictPath && <div className="dialog-backdrop conflict-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title"><h2 id="conflict-title">파일이 다른 곳에서 변경됐습니다</h2><p>편집 중인 내용은 그대로 남아 있습니다. 다른 이름으로 저장하거나, 현재 편집을 버리고 디스크의 파일을 다시 열 수 있습니다.</p><div className="dialog-actions conflict-actions"><button className="button" disabled={busy} onClick={() => setConflictPath(null)}>계속 편집</button><button className="button" disabled={busy} onClick={async () => { if (await replaceFromDisk(conflictPath) && guardResolver.current) answerGuard(false); }}>디스크 파일 다시 열기</button><button className="button primary" disabled={busy} onClick={async () => { if (await save(true)) { setConflictPath(null); if (guardResolver.current) answerGuard(true); } }}>다른 이름으로 저장</button></div></section></div>}
   </div>;
