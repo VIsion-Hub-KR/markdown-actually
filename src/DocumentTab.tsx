@@ -423,6 +423,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
     setViewer({ images: all.map(img => ({ src: img.getAttribute('src')!, caption: img.closest<HTMLElement>('.nb-image')?.dataset.caption ?? '' })), start });
     return true;
   }
+  // Outline levels read by size and weight: the document's top heading level is rank 0 (large, bold), then 1, then 2+.
+  const topLevel = headings.reduce((top, heading) => Math.min(top, heading.level), 6);
+  const outlineRank = (level: number) => Math.min(level - topLevel, 2);
   const toggleSidebar = shell.toggleSidebar;
   actionRef.current = {
     find, save, close, toggleEditing, reload, duplicate, yieldEditor, install, seed: tabSeed,
@@ -562,7 +565,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
       </main>
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
-      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} style={{ paddingLeft: `${12 + Math.max(heading.level - 1, 0) * 12}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
+      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
     <footer className="status-bar"><span>{session ? (dirty ? '저장하지 않은 변경 사항' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span><span>{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
     </div>
