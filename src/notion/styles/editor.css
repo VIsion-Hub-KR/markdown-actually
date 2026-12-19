@@ -500,7 +500,7 @@
 .nb-block[data-type='image'] { --nb-pt: 8px; --nb-pb: 8px; --nb-px: 8px; }
 /* 이미지 폭에 맞춘 상자를 가운데 정렬. 캡션은 이미지 폭(x 같음)에서 줄바꿈 */
 .nb-block[data-type='image'] > .nb-content { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0; border-radius: 10px; }
-.nb-block[data-type='image'] img { display: block; box-sizing: border-box; max-width: 100%; height: auto; border: 1px solid #000; border-radius: 2px; object-fit: cover; } /* 모든 이미지 1px 검은 테두리(#24), 밝은·어두운 화면 같음 */
+.nb-block[data-type='image'] img { display: block; box-sizing: border-box; max-width: 100%; height: auto; border: 0.5px solid #000; border-radius: 2px; object-fit: cover; } /* 모든 이미지 0.5px 검은 테두리(#24·#28), 밝은·어두운 화면 같음 */
 .nb-block[data-type='image'] img:is(:not([src]), [src='']) { display: none; }
 .nb-block[data-type='image'] > .nb-content:has(> .nb-image-empty) { width: auto; }
 .nb-image-caption {
