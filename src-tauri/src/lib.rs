@@ -237,6 +237,22 @@ async fn open_local(path: String, fragment: Option<String>) -> Result<(), FileEr
         .map_err(|_| lock_error())?
 }
 
+// Status-bar path: a folder opens in Finder / Explorer; the document itself is shown selected in its folder.
+#[tauri::command]
+async fn reveal_path(path: String) -> Result<(), FileError> {
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(FileError::new("INVALID_PATH", "경로를 확인할 수 없습니다."));
+    }
+    if !path.exists() {
+        return Err(FileError::new("NOT_FOUND", format!("폴더를 찾을 수 없습니다: {}", path.display())));
+    }
+    let reveal = !path.is_dir();
+    tauri::async_runtime::spawn_blocking(move || open_with_system(&path, reveal, None))
+        .await
+        .map_err(|_| lock_error())?
+}
+
 #[cfg(target_os = "macos")]
 fn open_with_system(path: &Path, reveal: bool, fragment: Option<String>) -> Result<(), FileError> {
     let mut command = std::process::Command::new("/usr/bin/open");
@@ -514,6 +530,7 @@ pub fn run() {
             tabs::tab_drag_start,
             open_external,
             open_local,
+            reveal_path,
             clipboard::clipboard_write_rich,
             clipboard::clipboard_read_rich,
         ])
