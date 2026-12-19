@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { folderLabel, forgetRecentFile, parentFolder, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY } from './recent';
+import { folderLabel, forgetRecentFile, parentFolder, pathCrumbs, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY } from './recent';
 
 beforeEach(() => localStorage.clear());
 describe('recent document persistence', () => {
@@ -59,5 +59,22 @@ describe('recent document persistence', () => {
     expect(parentFolder('C:\\Users\\User\\Documents\\a.md')).toBe('C:\\Users\\User\\Documents');
     expect(parentFolder('C:\\a.md')).toBe('C:\\');
     expect(parentFolder('\\\\server\\share\\a.md')).toBe('\\\\server\\share');
+  });
+});
+
+describe('status-bar path crumbs', () => {
+  const view = (path: string) => pathCrumbs(path).map(c => `${c.label}=${c.path}${c.file ? '*' : ''}`);
+  it('shortens the Mac home folder to ~ and keeps every folder clickable', () => {
+    expect(view('/Users/me/Documents/영상/a.md')).toEqual(['~=/Users/me', 'Documents=/Users/me/Documents', '영상=/Users/me/Documents/영상', 'a.md=/Users/me/Documents/영상/a.md*']);
+  });
+  it('shows other Mac volumes from the first folder', () => {
+    expect(view('/Volumes/NAS/a.md')).toEqual(['Volumes=/Volumes', 'NAS=/Volumes/NAS', 'a.md=/Volumes/NAS/a.md*']);
+  });
+  it('starts Windows paths at the drive and keeps the written separator', () => {
+    expect(view('C:\\Users\\me\\a.md')).toEqual(['C:=C:\\', 'Users=C:\\Users', 'me=C:\\Users\\me', 'a.md=C:\\Users\\me\\a.md*']);
+    expect(view('D:/notes/a.md')).toEqual(['D:=D:/', 'notes=D:/notes', 'a.md=D:/notes/a.md*']);
+  });
+  it('keeps a network share as one root piece', () => {
+    expect(view('\\\\srv\\share\\docs\\a.md')).toEqual(['\\\\srv\\share=\\\\srv\\share', 'docs=\\\\srv\\share\\docs', 'a.md=\\\\srv\\share\\docs\\a.md*']);
   });
 });

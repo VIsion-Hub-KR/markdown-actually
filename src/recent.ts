@@ -43,3 +43,27 @@ export function folderLabel(path: string): string {
   if (!isWindowsPath(path)) return path.split('/').slice(0, -1).filter(Boolean).slice(-2).join('/') || '/';
   return windowsRoot(path.split(/[\\/]/).slice(0, -1).filter(Boolean).slice(-2).join(windowsSeparator(path)), path);
 }
+
+export type PathCrumb = { label: string; path: string; file: boolean };
+
+/**
+ * Status-bar path, one clickable piece per folder plus the file itself.
+ * /Users/me/Docs/a.md → ~ › Docs › a.md; C:\Users\me\a.md → C: › Users › me › a.md; \\srv\share\a.md → \\srv\share › a.md.
+ */
+export function pathCrumbs(path: string): PathCrumb[] {
+  if (!isWindowsPath(path)) {
+    const parts = path.split('/').filter(Boolean);
+    const home = parts[0] === 'Users' && parts.length > 2 ? 2 : 0;
+    const crumbs: PathCrumb[] = home ? [{ label: '~', path: `/${parts.slice(0, 2).join('/')}`, file: false }] : [];
+    for (let i = home; i < parts.length; i++) crumbs.push({ label: parts[i], path: `/${parts.slice(0, i + 1).join('/')}`, file: i === parts.length - 1 });
+    return crumbs;
+  }
+  const separator = windowsSeparator(path);
+  const unc = path.startsWith('\\\\');
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  const rootCount = unc ? 2 : 1;
+  const rootPath = unc ? `\\\\${parts.slice(0, 2).join('\\')}` : parts[0] + separator;
+  const crumbs: PathCrumb[] = [{ label: unc ? rootPath : parts[0], path: rootPath, file: parts.length === rootCount }];
+  for (let i = rootCount; i < parts.length; i++) crumbs.push({ label: parts[i], path: (unc ? `\\\\` : '') + parts.slice(0, i + 1).join(separator).replace(/^([A-Za-z]:)$/, `$1${separator}`), file: i === parts.length - 1 });
+  return crumbs;
+}

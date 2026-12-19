@@ -9,9 +9,9 @@ import { EXAMPLE_MARKDOWN } from './fixtures/example';
 import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument } from './native';
 import * as native from './native';
 import type { SharedSnapshot } from './shared';
-import { folderLabel, parentFolder, type RecentFile } from './recent';
+import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
 import type { TabInfo, TabSeed } from './tabs';
-import { ariaShortcut, shortcutText } from './platform';
+import { ariaShortcut, isWindows, shortcutText } from './platform';
 
 type Mode = 'read' | 'edit' | 'source';
 export type ZoomAction = 'zoom-in' | 'zoom-out' | 'zoom-reset';
@@ -98,6 +98,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
   current.current = session;
   const dirty = session !== null && session.draft !== session.original;
 
+  const revealLabel = isWindows() ? '파일 탐색기' : 'Finder';
   const showError = useCallback((error: unknown) => setNotice({ kind: 'error', message: errorMessage(error) }), []);
   const publishShared = useCallback((draft: string) => {
     const link = shared.current;
@@ -567,7 +568,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
       {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
-    <footer className="status-bar"><span>{session ? (dirty ? '저장하지 않은 변경 사항' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span><span>{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
+    <footer className="status-bar"><span className="status-left"><span className="status-state">{session ? (dirty ? '저장하지 않은 변경 사항' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span>{session?.document?.path && <nav className="status-path" aria-label="파일 위치" title={session.document.path}>{pathCrumbs(session.document.path).map((crumb, index) => <span key={crumb.path} className="status-crumb">{index > 0 && <span className="status-crumb-separator" aria-hidden="true">›</span>}{isNative() ? <button type="button" className={crumb.file ? 'file' : undefined} title={crumb.file ? `${crumb.path}\n${revealLabel}에서 이 파일 보기` : `${crumb.path}\n${revealLabel}에서 이 폴더 열기`} onClick={() => void native.revealPath(crumb.path).catch(showError)}>{crumb.label}</button> : <span>{crumb.label}</span>}</span>)}</nav>}</span><span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
     </div>
 
     {viewer && <ImageViewer images={viewer.images} start={viewer.start} onClose={() => setViewer(null)} />}

@@ -133,6 +133,12 @@ export async function openLocal(path: string, fragment: string | null): Promise<
   await invoke('open_local', { path, fragment });
 }
 
+// Status-bar path: a folder opens in Finder / Explorer; a file is shown selected in its folder.
+export async function revealPath(path: string): Promise<void> {
+  requireNative();
+  await invoke('reveal_path', { path });
+}
+
 export async function setWindowTheme(theme: 'light' | 'dark' | null): Promise<void> {
   if (isNative()) await getCurrentWindow().setTheme(theme);
 }
