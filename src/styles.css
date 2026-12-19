@@ -213,6 +213,8 @@ article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
 .image-viewer-stage.actual { display: block; overflow: auto; text-align: center; }
 .image-viewer-stage.actual img { max-width: none; max-height: none; cursor: zoom-out; }
 .image-viewer-caption { display: flex; justify-content: center; gap: 14px; padding: 10px 24px 18px; font-size: 13px; color: rgb(255 255 255 / .82); }
+.image-viewer-caption > span:not(.image-viewer-count)::before { content: '- '; }
+.image-viewer-caption > span:not(.image-viewer-count)::after { content: ' -'; }
 .image-viewer-count { color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
 .image-viewer button { border: 0; background: rgb(255 255 255 / .1); color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .image-viewer button:hover { background: rgb(255 255 255 / .2); }

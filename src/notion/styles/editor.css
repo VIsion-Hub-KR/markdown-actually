@@ -514,6 +514,9 @@
   color: var(--nb-text-secondary);
   text-align: center;
 }
+/* 캡션 양옆 대시 "- 캡션 -"(#26). 화면 표시만, 파일에는 저장하지 않음 */
+.nb-image-caption::before { content: '- '; }
+.nb-image-caption::after { content: ' -'; }
 /* 빈 자리: 상자 704×49, 모서리 10, 아이콘 25×25(12,12), 글 14/21 x 49 */
 .nb-image-empty {
   display: flex;
