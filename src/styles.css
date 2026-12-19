@@ -144,13 +144,14 @@ button svg { flex-shrink: 0; }
 .status-separator { margin: 0 9px; }
 .status-left { display: flex; align-items: center; min-width: 0; flex: 1; margin-right: 18px; }
 .status-state { flex: none; white-space: nowrap; }
-/* 파일 위치(#32): 폴더마다 누르면 Finder·탐색기. 길면 앞쪽이 잘리고 파일 쪽이 보임 */
+/* 파일 위치(#32): 폴더마다 ⌘(Ctrl)+클릭하면 Finder·탐색기. 길면 앞쪽이 잘리고 파일 쪽이 보임 */
 .status-path { display: flex; justify-content: flex-end; min-width: 0; margin-left: 14px; overflow: hidden; white-space: nowrap; user-select: text; }
 .status-crumb { display: inline-flex; align-items: center; flex: none; }
 .status-crumb-separator { margin: 0 4px; opacity: .6; }
-.status-path button { border: 0; padding: 1px 3px; border-radius: 3px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.status-path button:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); text-decoration: underline; }
-.status-path button.file { font-weight: 600; }
+.status-crumb-name { padding: 1px 3px; border-radius: 3px; }
+.status-crumb-name.file { font-weight: 600; }
+/* ⌘(Ctrl)를 누르고 있을 때만 누를 수 있음을 표시(#34) */
+.status-path.reveal-ready .status-crumb-name:hover { cursor: pointer; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); text-decoration: underline; }
 .status-right { flex: none; white-space: nowrap; }
 .source-wrapper { max-width: 1040px; margin: 0 auto; height: 100%; display: flex; flex-direction: column; padding: 30px 35px 15px; }
 .source-label { display: flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 12px; padding-bottom: 20px; }

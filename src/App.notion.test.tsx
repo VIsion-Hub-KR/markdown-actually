@@ -7,7 +7,7 @@ import App from './App';
 const mock = vi.hoisted(() => ({
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
   closeListener: undefined as undefined | ((quitting?: boolean) => void),
-  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(),
+  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(), revealPath: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
@@ -18,7 +18,7 @@ vi.mock('./native', () => ({
   onCloseRequested: async (callback: typeof mock.closeListener) => { mock.closeListener = callback; return () => {}; },
   takePendingPaths: async () => ['/docs/문서.md'], openPath: mock.openPath,
   saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose,
-  resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal, openLocal: mock.openLocal,
+  resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal, openLocal: mock.openLocal, revealPath: mock.revealPath,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
@@ -84,6 +84,25 @@ describe('App with the Notion editor', () => {
     expect(host.querySelectorAll('[role="tab"]')).toHaveLength(1); // other files never open a tab
     await click('없음');
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('찾을 수 없습니다');
+  });
+
+  it('the status bar shows the file location; only ⌘+click opens a folder or shows the file in Finder', async () => {
+    mock.revealPath.mockResolvedValue(undefined);
+    await act(async () => { root.render(<App />); });
+    const crumbs = Array.from(host.querySelectorAll<HTMLElement>('.status-path .status-crumb-name'));
+    expect(crumbs.map(crumb => crumb.textContent)).toEqual(['docs', '문서.md']);
+    expect(crumbs[1].classList.contains('file')).toBe(true);
+    await act(async () => { crumbs[0].click(); });
+    expect(mock.revealPath).not.toHaveBeenCalled();
+    await act(async () => { crumbs[0].dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true })); });
+    expect(mock.revealPath).toHaveBeenLastCalledWith('/docs');
+    await act(async () => { crumbs[1].dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true })); });
+    expect(mock.revealPath).toHaveBeenLastCalledWith('/docs/문서.md');
+    const nav = host.querySelector<HTMLElement>('.status-path')!;
+    await act(async () => { nav.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, metaKey: true })); });
+    expect(nav.classList.contains('reveal-ready')).toBe(true);
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keyup', { metaKey: false })); });
+    expect(nav.classList.contains('reveal-ready')).toBe(false);
   });
 
   it('an image opens large: one click while reading, a double click while editing; Esc, × and the backdrop close it', async () => {
