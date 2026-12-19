@@ -496,7 +496,7 @@
 .nb-block[data-type='divider'] > .nb-content > hr { display: block; height: 1px; margin: 0; border: 0; background: var(--nb-divider); }
 
 /* ── 이미지 — 부록6B §2-1·§2-2 ──────────────────────────────── */
-/* 블록 8, 기본 폭 = 본문(704)에 맞춤, img 모서리 2, 캡션 14/19.6 안쪽 6 0 6 2 */
+/* 블록 8, 기본 폭 = 본문(704)에 맞춤, img 모서리 2, 캡션 14/19.6 안쪽 6 0, 가운데 정렬(#22) */
 .nb-block[data-type='image'] { --nb-pt: 8px; --nb-pb: 8px; --nb-px: 8px; }
 /* 이미지 폭에 맞춘 상자를 가운데 정렬. 캡션은 이미지 폭(x 같음)에서 줄바꿈 */
 .nb-block[data-type='image'] > .nb-content { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0; border-radius: 10px; }
@@ -508,11 +508,11 @@
   width: 0;
   min-width: 100%;
   min-height: 31.6px;
-  padding: 6px 0 6px 2px;
+  padding: 6px 0;
   font-size: 14px;
   line-height: 19.6px;
   color: var(--nb-text-secondary);
-  text-align: left;
+  text-align: center;
 }
 /* 빈 자리: 상자 704×49, 모서리 10, 아이콘 25×25(12,12), 글 14/21 x 49 */
 .nb-image-empty {
