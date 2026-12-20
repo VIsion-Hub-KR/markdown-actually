@@ -767,7 +767,7 @@ describe('toolbar and recent-file sidebar', () => {
   const seed = () => localStorage.setItem('markdown:recent-files', JSON.stringify([{ path: '/Users/me/Documents/영상/second.md', name: 'second.md' }, { path: '/Users/me/Desktop/memo.md', name: 'memo.md' }]));
   beforeEach(() => { mock.openPath.mockImplementation(async (path: string) => path === '/first.md' ? first : { ...second, path, name: path.split('/').pop()! }); });
 
-  it('lays out the toolbar: sidebar, New, Open, Save on the left; Copy page and Find before the unchanged right-side buttons', async () => {
+  it('lays out the toolbar with Trash between Outline and Edit on macOS', async () => {
     await act(async () => { root.render(<App />); });
     const start = Array.from(host.querySelector('.toolbar-start')!.children);
     expect(start.map(item => item.getAttribute('aria-label') ?? item.className)).toEqual(['사이드바 열기 또는 닫기', 'button quiet new-button', 'button quiet open-button', 'button quiet save-button']);
@@ -778,7 +778,7 @@ describe('toolbar and recent-file sidebar', () => {
     expect(toolbarButton('저장하기')!.title).toBe('저장하기 (⌘S)');
     expect(toolbarButton('파일 열기')).toBeUndefined();
     const end = Array.from(host.querySelectorAll<HTMLButtonElement>('.toolbar-end > button'));
-    expect(end.map(button => button.getAttribute('aria-label'))).toEqual(['페이지 전체 복사', '찾기', '같은 문서 새 창', '새로고침', '목차 열기 또는 닫기', '문서 편집', '다크모드 켜기']);
+    expect(end.map(button => button.getAttribute('aria-label'))).toEqual(['페이지 전체 복사', '찾기', '같은 문서 새 창', '새로고침', '목차 열기 또는 닫기', '휴지통으로 이동', '문서 편집', '다크모드 켜기']);
     expect(end.slice(0, 5).map(button => button.title)).toEqual(['페이지 전체 복사', '찾기 (⌘F)', '같은 문서 새 창', '새로고침 (⌘R)', '목차']);
     expect(host.querySelector('.toolbar-end')!.lastElementChild?.className).toBe('settings-anchor');
   });

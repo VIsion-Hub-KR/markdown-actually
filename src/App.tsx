@@ -133,6 +133,11 @@ export default function App() {
     if (path) closedPaths.current = [path, ...closedPaths.current.filter(item => item !== path)].slice(0, 20);
     if (removeTab(id) === 0) await native.confirmClose(true).catch(showError);
   }
+  function onTrashed(id: string, path: string) {
+    setRecentFiles(forgetRecentFile(path));
+    closedPaths.current = closedPaths.current.filter(item => item !== path);
+    if (removeTab(id) === 0) addTabs([{ session: null }]);
+  }
   // Window close and quit: every tab answers its own save question; one Cancel keeps the window.
   async function closeWindow(quitting: boolean) {
     if (closing.current) return;
@@ -396,7 +401,7 @@ export default function App() {
 
   if (!ready) return <div className="app-shell" />;
   return <div className="tab-host">
-    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} register={register} />)}
+    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={onTrashed} register={register} />)}
     {tabBar}
   </div>;
 }

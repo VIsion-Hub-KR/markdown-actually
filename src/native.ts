@@ -34,6 +34,11 @@ export async function saveDocument(doc: NativeDocument, content: string): Promis
   return invoke('save_document', { path: doc.path, expectedRevision: doc.revision, content });
 }
 
+export async function trashDocument(doc: NativeDocument): Promise<void> {
+  requireNative();
+  await invoke('trash_document', { path: doc.path, expectedRevision: doc.revision });
+}
+
 export async function saveDocumentAs(content: string, defaultPath?: string): Promise<NativeDocument | null> {
   requireNative();
   return invoke('save_document_as', { content, defaultPath });

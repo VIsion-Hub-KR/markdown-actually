@@ -13,7 +13,7 @@ const mock = vi.hoisted(() => ({
   events: {} as Record<string, (payload: unknown) => void>,
   editorSnapshot: null as string | null,
   takePendingPaths: vi.fn(), openPath: vi.fn(), confirmClose: vi.fn(), cancelQuit: vi.fn(), newWindow: vi.fn(), focusOpenPath: vi.fn(),
-  takeTabSeeds: vi.fn(), tabDragStart: vi.fn(), reportTabs: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(),
+  takeTabSeeds: vi.fn(), tabDragStart: vi.fn(), reportTabs: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), trashDocument: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, callback: typeof mock.menu) => { if (name === 'menu-action') mock.menu = callback; return () => {}; } }));
 vi.mock('./notion/NotionEditor', () => ({
@@ -30,6 +30,7 @@ vi.mock('./native', () => ({
   onWindowEvent: async (name: string, callback: (payload: unknown) => void) => { mock.events[name] = callback; return () => {}; },
   takePendingPaths: mock.takePendingPaths, openPath: mock.openPath, pickAndOpen: vi.fn(), confirmClose: mock.confirmClose, cancelQuit: mock.cancelQuit,
   saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, windowShortcut: vi.fn(), resolveLocalImage: async () => null, openExternal: vi.fn(),
+  trashDocument: mock.trashDocument,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   newWindow: mock.newWindow, focusOpenPath: mock.focusOpenPath, takeTabSeeds: mock.takeTabSeeds, reportTabs: mock.reportTabs,
@@ -52,6 +53,7 @@ beforeEach(() => {
   mock.confirmClose.mockResolvedValue(undefined); mock.cancelQuit.mockResolvedValue(undefined); mock.newWindow.mockResolvedValue(undefined);
   mock.focusOpenPath.mockResolvedValue(false); mock.takeTabSeeds.mockResolvedValue([]); mock.reportTabs.mockResolvedValue(undefined);
   mock.tabDragStart.mockResolvedValue(undefined);
+  mock.trashDocument.mockResolvedValue(undefined);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   window.requestAnimationFrame = callback => { callback(0); return 0; };
   HTMLElement.prototype.scrollTo = vi.fn();
@@ -111,6 +113,40 @@ describe('documents open as tabs', () => {
   it('reports the open files and strip of this window to native code', async () => {
     await openAll('/docs/b.md');
     expect(mock.reportTabs).toHaveBeenLastCalledWith(['/docs/a.md', '/docs/b.md'], expect.any(Number), expect.any(Number));
+  });
+});
+
+describe('moving documents to the macOS Trash', () => {
+  const trashButton = () => page().querySelector<HTMLButtonElement>('[aria-label="휴지통으로 이동"]');
+
+  it('moves only the selected file, closes its tab and forgets its recent entry', async () => {
+    await openAll('/docs/b.md');
+    await act(async () => { trashButton()!.click(); });
+    expect(mock.trashDocument).toHaveBeenCalledExactlyOnceWith(doc('b'));
+    expect(names()).toEqual(['a']);
+    expect(activeName()).toBe('a');
+    expect(localStorage.getItem('markdown:recent-files')).not.toContain('/docs/b.md');
+  });
+
+  it('keeps the file tab when the move fails and returns to a new tab after a successful retry', async () => {
+    await openAll();
+    mock.trashDocument.mockRejectedValueOnce({ message: '휴지통 이동 실패' });
+    await act(async () => { trashButton()!.click(); });
+    expect(names()).toEqual(['a']);
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('휴지통 이동 실패');
+    await act(async () => { trashButton()!.click(); });
+    expect(names()).toEqual(['새 탭']);
+    expect(trashButton()).toBeNull();
+    expect(mock.confirmClose).not.toHaveBeenCalled();
+  });
+
+  it('disables the button during editing and omits it for an unsaved new document', async () => {
+    await openAll();
+    await act(async () => { page().querySelector<HTMLButtonElement>('[aria-label="문서 편집"]')!.click(); });
+    expect(trashButton()?.disabled).toBe(true);
+    await menu('new');
+    expect(trashButton()).toBeNull();
+    expect(mock.trashDocument).not.toHaveBeenCalled();
   });
 });
 
