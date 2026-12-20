@@ -28,7 +28,7 @@ dunce = "=1.0.5"
 # Native pasteboard for Notion-compatible copy (versions already in Cargo.lock).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString", "NSURL"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSFileManager", "NSString", "NSURL"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSPasteboardItem", "NSEvent", "NSWorkspace"] }
 
 # Windows: native clipboard, link opening, WebView2 settings and file-open forwarding.

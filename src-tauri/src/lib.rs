@@ -101,6 +101,30 @@ async fn save_document(
 }
 
 #[tauri::command]
+async fn trash_document(
+    app: AppHandle,
+    path: String,
+    expected_revision: String,
+) -> Result<(), FileError> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app.state::<AppState>();
+            let result = state.documents.lock().map_err(|_| lock_error())?
+                .trash(Path::new(&path), &expected_revision);
+            result
+        })
+        .await
+        .map_err(|_| lock_error())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, path, expected_revision);
+        Err(FileError::new("UNSUPPORTED_PLATFORM", "macOS에서 휴지통으로 이동할 수 있습니다."))
+    }
+}
+
+#[tauri::command]
 async fn save_document_as(
     app: AppHandle,
     content: String,
@@ -505,6 +529,7 @@ pub fn run() {
             pick_and_open,
             open_path,
             save_document,
+            trash_document,
             save_document_as,
             take_pending_paths,
             resolve_local_image,

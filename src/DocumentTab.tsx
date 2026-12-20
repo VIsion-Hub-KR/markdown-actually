@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, X } from 'lucide-react';
+import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
 import { FindBar } from './components/FindBar';
 import { ImageViewer, type ViewerImage } from './components/ImageViewer';
 import { PanelResizer } from './components/PanelResizer';
@@ -50,13 +50,13 @@ export type TabActions = {
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
   seed: () => Promise<TabSeed | null>;
 };
-type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; register: (tabId: string, actions: TabActions | null) => void };
+type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
 
 function sessionFromSeed(seed: TabSeed | null): Session | null {
   return seed?.session ? { ...seed.session, key: Date.now() + Math.random() } : null;
 }
 
-export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register }: Props) {
+export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashed, register }: Props) {
   const { dark, zoomPercent, recentFiles, missingPaths, sidebarOpen } = shell;
   const [session, setSession] = useState<Session | null>(() => sessionFromSeed(seed));
   const [mode, setMode] = useState<Mode>(() => (seed?.session ? seed.mode ?? 'read' : 'read'));
@@ -319,6 +319,20 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
     } finally { busyRef.current = false; setBusy(false); }
   }
 
+  async function trash() {
+    const snapshot = current.current;
+    if (!snapshot?.document || modeRef.current !== 'read' || snapshot.draft !== snapshot.original
+      || busyRef.current || guardResolver.current || conflictPath || handingOff.current
+      || (shared.current && shared.current.members.length > 1)) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      if (!await leaveShared()) return;
+      await native.trashDocument(snapshot.document);
+      onTrashed(tabId, snapshot.document.path);
+    } catch (error) { showError(error); }
+    finally { busyRef.current = false; setBusy(false); }
+  }
+
   async function guardChanges(keepInOtherViews = false): Promise<boolean> {
     collectEditorChanges();
     if (keepInOtherViews && shared.current && shared.current.members.length > 1) return true;
@@ -531,6 +545,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
     } else setNotice({ kind: 'info', message: `이 링크는 현재 화면에서 열 수 없습니다: ${href}` });
   }
 
+  const trashUnavailable = sharedInfo && sharedInfo.members.length > 1 ? '같은 문서를 연 다른 탭을 먼저 닫아 주세요.'
+    : mode !== 'read' || dirty ? '편집을 마친 뒤 휴지통으로 이동할 수 있습니다.' : null;
+
   return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true}>
     <input ref={input} className="sr-only" type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={browserFile} aria-label="마크다운 파일 선택" />
     <div className="app-content" inert={guardOpen || !!conflictPath}>
@@ -547,6 +564,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, register
         {session && <button className="icon-button" aria-label="같은 문서 새 창" title="같은 문서 새 창" disabled={busy || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
         {session && <button className="icon-button" aria-label="새로고침" title={shortcutText('새로고침 (⌘R)')} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} title="목차" aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}
+        {session?.document && isNative() && !isWindows() && <button className="icon-button" aria-label="휴지통으로 이동" title={trashUnavailable ?? '휴지통으로 이동'} disabled={busy || !!trashUnavailable} onClick={() => void trash()}><Trash2 size={18} /></button>}
         {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={mode === 'read' ? '문서 편집' : '저장하고 읽기로 돌아가기'} title={shortcutText(`${mode === 'read' ? '문서 편집' : '저장하고 읽기로 돌아가기'} (⌘↵)`)} aria-keyshortcuts={ariaShortcut('Meta+Enter')} aria-pressed={mode !== 'read'} disabled={busy} onClick={() => void toggleEditing()}>{mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : '완료'}</span></button>}
         <button className="icon-button theme-toggle" aria-label={dark ? '밝은 모드로 전환' : '다크모드 켜기'} title={dark ? '밝은 모드로 전환' : '다크모드 켜기'} aria-pressed={dark} onClick={shell.toggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <div className="settings-anchor">

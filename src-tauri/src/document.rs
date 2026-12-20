@@ -186,6 +186,40 @@ impl DocumentStore {
         self.register_saved(path, &bytes)
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn trash(&mut self, path: &Path, expected_revision: &str) -> Result<(), FileError> {
+        use objc2_foundation::{NSFileManager, NSString, NSURL};
+
+        let snapshot = self.snapshots.get(path).ok_or_else(|| {
+            FileError::new("NOT_OPEN", "이 앱에서 먼저 파일을 열어 주세요.")
+        })?;
+        if snapshot.document.revision != expected_revision
+            || dunce::canonicalize(path).map_err(FileError::io)? != path
+            || revision(&read_document_bytes(path)?) != expected_revision
+        {
+            return Err(FileError::new(
+                "TRASH_CONFLICT",
+                "파일이 바뀌었습니다. 새로고침한 뒤 다시 시도해 주세요.",
+            ));
+        }
+        objc2::rc::autoreleasepool(|_| {
+            let url = NSURL::fileURLWithPath(&NSString::from_str(&snapshot.document.path));
+            NSFileManager::defaultManager()
+                .trashItemAtURL_resultingItemURL_error(&url, None)
+                .map_err(|error| {
+                    FileError::new(
+                        "TRASH_FAILED",
+                        format!(
+                            "파일을 휴지통으로 이동하지 못했습니다. {}",
+                            error.localizedDescription()
+                        ),
+                    )
+                })
+        })?;
+        self.snapshots.remove(path);
+        Ok(())
+    }
+
     pub fn save_as(
         &mut self,
         path: &Path,
@@ -374,6 +408,20 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use std::os::unix::fs::{symlink, PermissionsExt};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn trash_rejects_unopened_and_externally_changed_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dunce::canonicalize(dir.path()).unwrap().join("draft.md");
+        fs::write(&path, "original").unwrap();
+        let mut store = DocumentStore::default();
+        assert_eq!(store.trash(&path, &revision(b"original")).unwrap_err().code, "NOT_OPEN");
+        let doc = store.open(&path).unwrap();
+        fs::write(&path, "changed elsewhere").unwrap();
+        assert_eq!(store.trash(&path, &doc.revision).unwrap_err().code, "TRASH_CONFLICT");
+        assert_eq!(fs::read_to_string(path).unwrap(), "changed elsewhere");
+    }
 
     #[test]
     fn opening_and_unchanged_save_preserve_exact_bytes_and_modified_time() {
