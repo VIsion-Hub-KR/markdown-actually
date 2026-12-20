@@ -195,12 +195,13 @@ button svg { flex-shrink: 0; }
 .recent-file strong, .recent-file small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-file strong { font-size: 13px; font-weight: 500; }
 .recent-file small { margin-top: 3px; font-size: 10px; color: var(--muted); }
+.recent-more { width: 100%; margin-top: 4px; }
 
 .recent-empty { margin: 0; padding: 12px 10px; color: var(--secondary); font-size: 13px; line-height: 1.8; background: var(--surface-muted); border-radius: 7px; }
 
 /* Recent-file sidebar: left of the outline, values from the approved mockup. */
 .recent-sidebar { width: 248px; flex-shrink: 0; background: var(--surface-muted); padding: 16px 10px; overflow-y: auto; }
-.recent-sidebar-label { display: flex; justify-content: space-between; padding: 0 10px 8px; font-size: 11px; color: var(--muted); }
+.recent-sidebar-label { padding: 0 10px 8px; font-size: 11px; color: var(--muted); }
 .recent-sidebar-empty { margin: 0; padding: 4px 10px; font-size: 12px; line-height: 1.7; color: var(--muted); }
 .recent-row { position: relative; border-radius: 6px; }
 .recent-row:hover, .recent-row:focus-within { background: var(--surface-hover); }

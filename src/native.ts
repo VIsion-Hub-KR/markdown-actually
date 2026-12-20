@@ -60,7 +60,14 @@ export async function onOpenPaths(callback: (paths: string[]) => void): Promise<
 
 // Existence only (no content or metadata); the browser preview treats every path as present.
 export async function existingPaths(paths: string[]): Promise<boolean[]> {
-  return isNative() ? invoke('existing_paths', { paths }) : paths.map(() => true);
+  if (!isNative()) return paths.map(() => true);
+  const batchSize = 50; // existing_paths checks up to 50 paths per call.
+  const found: boolean[] = [];
+  for (let offset = 0; offset < paths.length; offset += batchSize) {
+    const batch = await invoke<boolean[]>('existing_paths', { paths: paths.slice(offset, offset + batchSize) });
+    found.push(...batch);
+  }
+  return found;
 }
 
 export async function onWindowFocus(callback: () => void): Promise<() => void> {

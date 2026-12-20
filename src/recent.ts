@@ -11,12 +11,12 @@ export function readRecentFiles(): RecentFile[] {
     return stored.filter((file): file is RecentFile => {
       if (!file || typeof file.path !== 'string' || !(file.path.startsWith('/') || isWindowsPath(file.path)) || !/\.(md|markdown)$/i.test(file.path) || typeof file.name !== 'string' || !file.name.trim() || seen.has(file.path)) return false;
       seen.add(file.path); return true;
-    }).slice(0, 10).map(({ path, name }) => ({ path, name }));
+    }).map(({ path, name }) => ({ path, name }));
   } catch { return []; }
 }
 
 export function rememberRecentFile(file: RecentFile): RecentFile[] {
-  const files = [file, ...readRecentFiles().filter(item => item.path !== file.path)].slice(0, 10);
+  const files = [file, ...readRecentFiles().filter(item => item.path !== file.path)];
   try { localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(files)); } catch { /* Optional history must never prevent document access. */ }
   return files;
 }

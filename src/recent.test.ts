@@ -3,12 +3,13 @@ import { folderLabel, forgetRecentFile, parentFolder, pathCrumbs, readRecentFile
 
 beforeEach(() => localStorage.clear());
 describe('recent document persistence', () => {
-  it('persists only the latest ten unique paths, newest first', () => {
-    for (let i = 0; i < 12; i++) rememberRecentFile({ path: `/docs/${i}.md`, name: `${i}.md` });
-    expect(readRecentFiles().map(file => file.path)).toEqual(['/docs/11.md','/docs/10.md','/docs/9.md','/docs/8.md','/docs/7.md','/docs/6.md','/docs/5.md','/docs/4.md','/docs/3.md','/docs/2.md']);
+  it('persists more than one page of unique paths, newest first', () => {
+    const paths = Array.from({ length: 23 }, (_, index) => `/docs/${index}.md`);
+    paths.forEach((path, index) => rememberRecentFile({ path, name: `${index}.md` }));
+    expect(readRecentFiles().map(file => file.path)).toEqual(paths.slice().reverse());
     rememberRecentFile({ path: '/docs/5.md', name: '5.md' });
     expect(readRecentFiles()[0].path).toBe('/docs/5.md');
-    expect(readRecentFiles()).toHaveLength(10);
+    expect(readRecentFiles()).toHaveLength(23);
     expect(readRecentFiles().filter(file => file.path === '/docs/5.md')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(RECENT_FILES_KEY)!)).toEqual(readRecentFiles());
   });
