@@ -6,8 +6,8 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.20.(일) 오후 9:27"
-version: "0.3.4"
+updated: "2026.12.20.(일) 오후 10:34"
+version: "0.3.5"
 ---
 
 <callout>
@@ -24,7 +24,7 @@ version: "0.3.4"
 **3줄 요약**
 
 - 마크다움은 Mac·Windows용 Markdown 편집기입니다.
-- Mac 0.3.4는 열린 MD를 바로 휴지통으로 옮깁니다.
+- 0.3.5는 최근 연 파일을 10개씩 더 볼 수 있습니다.
 - 설치 파일은 아래에서 운영체제별로 받으세요.
 </callout>
 
@@ -74,7 +74,7 @@ version: "0.3.4"
 
 ## 내려받기와 설치 (Windows)
 
-1. [Windows용 0.3.3 릴리스](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.3-windows)를 엽니다.
+1. [Windows용 0.3.5 릴리스](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.5-windows)를 엽니다.
 2. PC에 맞는 설치 파일을 내려받습니다.
    - 대부분의 PC(Intel·AMD): `MarkdownActually-…-Windows-x64-setup.exe`(0.1.0은 `Markdown-…`)
    - ARM PC(Snapdragon 등): `MarkdownActually-…-Windows-arm64-setup.exe`(0.1.0은 `Markdown-…`)
@@ -108,6 +108,13 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - 창에 메뉴 막대가 없습니다. 메뉴 기능은 같은 단축키로 씁니다.
 - 새로고침(F5)과 인쇄(Ctrl+P)는 꺼져 있습니다. 브라우저 기능이라 편집 중인 내용이 사라질 수 있기 때문입니다.
 - Notion으로 복사할 때 클립보드에 쓰는 형식이 Chrome과 같은 것을 확인했습니다. Windows용 Notion 앱에 직접 붙여 넣는 것은 아직 확인하지 않았습니다.
+
+## 0.3.5에서 바뀐 점
+
+- 시작 화면과 문서 사이드바에 최근 연 파일을 최대 10개 표시합니다.
+- 목록 아래의 **더 보기**를 누르면 다음 10개가 추가됩니다. 이 버튼은 표시할 파일이 더 있을 때 나타납니다.
+
+![최근 연 파일 10개와 더 보기 버튼](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-41/recent-10.png)
 
 ## 0.3.4에서 바뀐 점 (Mac)
 
@@ -173,7 +180,7 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - **탭**(0.3.0): 문서마다 탭이 생깁니다. 탭을 끌어 순서를 바꾸고, 창 밖으로 빼서 새 창을 만들고, 다른 창 탭 줄에 넣어 합칩니다. 자세한 단축키는 위 "0.3.0에서 바뀐 점"을 봅니다.
 - **위쪽 막대**: 새로 만들기(새 탭, ⌘T), 열기(⌘O), 저장하기(⌘S), 찾기(⌘F), 페이지 전체 복사, 같은 문서 새 창, 새로고침(⌘R), 목차, 밝은·어두운 화면 전환이 있습니다. 저장하지 않은 변경이 있으면 저장하기 버튼에 주황 점이 붙습니다.
 - **더 보기 메뉴**: 다른 이름으로 저장, 고급: Markdown 원문 편집이 있습니다.
-- **최근 연 파일**: 왼쪽 사이드바(⌘\)에 최근 파일 10개를 보여 줍니다. 옮기거나 지운 파일은 흐리게 표시합니다.
+- **최근 연 파일**(0.3.5) — 왼쪽 사이드바(⌘\)에 최근 파일을 최대 10개 표시합니다. **더 보기**를 누르면 다음 10개가 추가됩니다. 옮기거나 지운 파일은 흐리게 표시합니다.
 - **밝은·어두운 화면**: 선택한 화면은 앱을 다시 열어도 유지됩니다.
 - **제목 색**: 색을 지정하지 않은 제목 2·3·4에 노랑·파랑·회색 배경을 자동으로 칠합니다. 파일에는 색 표기를 쓰지 않습니다.
 - **메타데이터 표**(0.2.0): 파일 맨 위 프런트매터(YAML)를 "메타데이터" 표로 보여 줍니다.
@@ -257,6 +264,13 @@ npx tauri build
 [MIT](LICENSE). `vendor/tao/`는 오픈소스 `tao` 0.35.3을 고친 사본이며 원래 라이선스(Apache-2.0)를 따릅니다. 고친 내용은 `vendor/tao/README.PATCH.md`에 있습니다.
 
 ## 작업로그
+
+<toggle>
+
+**v0.3.5 · 2026.12.20.(일) · 최근 연 파일에 더 보기 추가**
+
+- 최근 연 파일을 10개씩 펼치는 방법을 추가했습니다.
+</toggle>
 
 <toggle>
 
