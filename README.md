@@ -74,7 +74,7 @@ version: "0.3.5"
 
 ## 내려받기와 설치 (Windows)
 
-1. [릴리스 목록](https://github.com/VIsion-Hub-KR/markdown-actually/releases)에서 제목에 **(Windows용)**이 붙은 최신 릴리스를 엽니다.
+1. [릴리스 목록](https://github.com/VIsion-Hub-KR/markdown-actually/releases)에서 제목에 `(Windows용)` 표시가 있는 최신 릴리스를 엽니다.
 2. PC에 맞는 설치 파일을 내려받습니다.
    - 대부분의 PC(Intel·AMD): `MarkdownActually-…-Windows-x64-setup.exe`(0.1.0은 `Markdown-…`)
    - ARM PC(Snapdragon 등): `MarkdownActually-…-Windows-arm64-setup.exe`(0.1.0은 `Markdown-…`)
