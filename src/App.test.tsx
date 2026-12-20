@@ -194,7 +194,7 @@ describe('desktop document lifecycle', () => {
     const recent = host.querySelector('[aria-label="최근 파일"]');
     expect(recent).not.toBeNull();
     expect(recent?.textContent).toContain('최근에 연 파일이 없습니다.');
-    expect(recent?.textContent).toContain('파일을 열면 여기에 최대 10개를 표시합니다.');
+    expect(recent?.textContent).toContain('파일을 열면 여기에 표시합니다.');
     expect(host.querySelector('article')).toBeNull();
   });
 
@@ -214,6 +214,19 @@ describe('desktop document lifecycle', () => {
     expect(recent).toBeTruthy();
     await act(async () => { recent!.click(); });
     expect(host.querySelector('article')?.textContent).toContain('두 번째');
+  });
+
+  it('shows the next page of recent files on the start screen', async () => {
+    mock.takePendingPaths.mockResolvedValue([]);
+    const files = Array.from({ length: 11 }, (_, index) => ({ path: `/docs/${index + 1}.md`, name: `${index + 1}.md` }));
+    localStorage.setItem('markdown:recent-files', JSON.stringify(files));
+    await act(async () => { root.render(<App />); });
+    const recent = host.querySelector('[aria-label="최근 파일"]')!;
+    const more = () => recent.querySelector<HTMLButtonElement>('[aria-label="최근 파일 더 보기"]');
+    expect(recent.querySelectorAll('.recent-file')).toHaveLength(10);
+    await act(async () => { more()!.click(); });
+    expect(recent.querySelectorAll('.recent-file')).toHaveLength(11);
+    expect(more()).toBeNull();
   });
   it('remembers an opened file across a fresh app mount', async () => {
     await act(async () => { root.render(<App />); });
@@ -863,7 +876,7 @@ describe('toolbar and recent-file sidebar', () => {
   it('lists recent files with parent folders, highlights the open document and opens another one', async () => {
     seed();
     await act(async () => { root.render(<App />); });
-    expect(sidebar()!.querySelector('.recent-sidebar-label')?.textContent).toBe('최근 연 파일최대 10개');
+    expect(sidebar()!.querySelector('.recent-sidebar-label')?.textContent).toBe('최근 연 파일');
     expect(names()).toEqual(['first.md', 'second.md', 'memo.md']);
     expect(rows().map(item => item.querySelector('small')?.textContent)).toEqual(['/', 'Documents/영상', 'me/Desktop']);
     expect(rows().map(item => item.querySelector('.recent-open')!.getAttribute('title'))).toEqual(['/first.md', '/Users/me/Documents/영상/second.md', '/Users/me/Desktop/memo.md']);
@@ -881,6 +894,25 @@ describe('toolbar and recent-file sidebar', () => {
     expect(names()).toEqual(['second.md', 'first.md', 'memo.md']);
     expect(row('second.md').classList.contains('current')).toBe(true);
     expect(row('first.md').classList.contains('current')).toBe(false);
+  });
+
+  it('appends pages of ten in the sidebar and checks only paths displayed so far', async () => {
+    const files = Array.from({ length: 24 }, (_, index) => ({ path: `/docs/${index + 1}.md`, name: `${index + 1}.md` }));
+    localStorage.setItem('markdown:recent-files', JSON.stringify(files));
+    await act(async () => { root.render(<App />); });
+    const more = () => sidebar()!.querySelector<HTMLButtonElement>('[aria-label="최근 파일 더 보기"]');
+    const expectedNames = ['first.md', ...files.map(file => file.name)];
+    const expectedPaths = ['/first.md', ...files.map(file => file.path)];
+    expect(names()).toEqual(expectedNames.slice(0, 10));
+    expect(mock.existingPaths).toHaveBeenLastCalledWith(expectedPaths.slice(0, 10));
+    await act(async () => { more()!.click(); });
+    expect(names()).toEqual(expectedNames.slice(0, 20));
+    expect(mock.existingPaths).toHaveBeenLastCalledWith(expectedPaths.slice(0, 20));
+    await act(async () => { more()!.click(); });
+    expect(names()).toEqual(expectedNames);
+    expect(mock.existingPaths).toHaveBeenLastCalledWith(expectedPaths);
+    expect(more()).toBeNull();
+    expect(stored()).toEqual(expectedPaths);
   });
 
   it('opens a recent file in a new tab and keeps unsaved changes in the first tab', async () => {

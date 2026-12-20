@@ -16,6 +16,7 @@ function preference<T extends string>(key: string, fallback: T): T {
   try { return (localStorage.getItem(key) as T) ?? fallback; } catch { return fallback; }
 }
 const PANEL_DEFAULTS = { sidebar: 248, outline: 240 };
+const RECENT_PAGE_SIZE = 10;
 function storedWidth(key: string, fallback: number): number {
   try { const value = Number(localStorage.getItem(key)); return value ? clampPanel(value) : fallback; } catch { return fallback; }
 }
@@ -37,6 +38,7 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [recentFiles, setRecentFiles] = useState(readRecentFiles);
+  const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
   const [sidebarOpen, setSidebarOpen] = useState(() => preference<'open' | 'closed'>('markdown:sidebar', 'open') !== 'closed');
   // Side panel widths (px), shared by the tabs and kept across launches.
   const [panelWidths, setPanelWidths] = useState(() => ({ sidebar: storedWidth('markdown:sidebar-width', PANEL_DEFAULTS.sidebar), outline: storedWidth('markdown:outline-width', PANEL_DEFAULTS.outline) }));
@@ -370,17 +372,20 @@ export default function App() {
     return () => { disposed = true; stop?.(); };
   }, []);
   const sidebarVisible = sidebarOpen && !(infos[activeId] ?? emptyInfo).empty;
+  const visibleRecentFiles = useMemo(() => recentFiles.slice(0, recentLimit), [recentFiles, recentLimit]);
+  const hasMoreRecentFiles = recentFiles.length > recentLimit;
   useEffect(() => {
     if (!sidebarVisible) return;
     let stale = false;
-    const paths = recentFiles.map(file => file.path);
+    const paths = visibleRecentFiles.map(file => file.path);
     void native.existingPaths(paths).then(found => { if (!stale) setMissingPaths(new Set(paths.filter((_, index) => found[index] === false))); }).catch(() => {});
     return () => { stale = true; };
-  }, [sidebarVisible, recentFiles, focusCount]);
+  }, [sidebarVisible, visibleRecentFiles, focusCount]);
 
   const shell: WindowShell = useMemo(() => ({
     dark, toggleTheme: () => setTheme(dark ? 'light' : 'dark'), zoomPercent,
-    recentFiles, missingPaths, sidebarOpen, panelWidths,
+    recentFiles: visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths,
+    showMoreRecentFiles: () => setRecentLimit(limit => limit + RECENT_PAGE_SIZE),
     resizePanel: (panel, width, done) => {
       const value = width ?? PANEL_DEFAULTS[panel];
       setPanelWidths(previous => ({ ...previous, [panel]: value }));
@@ -390,7 +395,7 @@ export default function App() {
     rememberRecent: (file: RecentFile) => setRecentFiles(rememberRecentFile(file)),
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),
-  }), [dark, zoomPercent, recentFiles, missingPaths, sidebarOpen, panelWidths]);
+  }), [dark, zoomPercent, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths]);
 
   // One strip for the window, laid over every tab's reserved row, so a click or drag never remounts it.
   const tabBar = <TabBar

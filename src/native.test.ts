@@ -63,3 +63,12 @@ it('checks recent paths through the native command and treats every path as pres
   await expect(existingPaths(['/a.md', '/b.md'])).resolves.toEqual([true, true]);
   expect(bus.invoke).toHaveBeenCalledOnce();
 });
+
+it('checks visible recent paths beyond the native command limit in order', async () => {
+  const paths = Array.from({ length: 61 }, (_, index) => `/docs/${index}.md`);
+  const expected = paths.map((_, index) => index !== 51);
+  bus.invoke.mockResolvedValueOnce(expected.slice(0, 50)).mockResolvedValueOnce(expected.slice(50));
+  await expect(existingPaths(paths)).resolves.toEqual(expected);
+  expect(bus.invoke).toHaveBeenNthCalledWith(1, 'existing_paths', { paths: paths.slice(0, 50) });
+  expect(bus.invoke).toHaveBeenNthCalledWith(2, 'existing_paths', { paths: paths.slice(50) });
+});
