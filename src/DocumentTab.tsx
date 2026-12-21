@@ -49,6 +49,7 @@ export type TabActions = {
   save: (as?: boolean) => Promise<boolean>; toggleEditing: () => Promise<void>; reload: () => Promise<void>; duplicate: () => Promise<void>; find: () => void;
   close: (quitting?: boolean) => Promise<boolean>; install: (seed: TabSeed) => void; pickBrowserFile: () => void;
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
+  checkReview: () => void;
   seed: () => Promise<TabSeed | null>;
 };
 type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
@@ -98,6 +99,17 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const actionRef = useRef<(TabActions & { yieldEditor: () => Promise<void> }) | null>(null);
   current.current = session;
   const dirty = session !== null && session.draft !== session.original;
+
+  const lastChange = useRef<Element | null>(null);
+  const jumpToChange = () => {
+    const items = Array.from(scrollRef.current?.querySelectorAll('.ai-change') ?? [])
+      .filter(item => item.getClientRects().length);
+    if (!items.length) return;
+    const index = lastChange.current ? items.indexOf(lastChange.current) : -1;
+    const item = items[(index + 1) % items.length];
+    item.scrollIntoView({ block: 'center' });
+    lastChange.current = item;
+  };
 
   const revealLabel = isWindows() ? '파일 탐색기' : 'Finder';
   // Status-bar path opens only with ⌘ (Windows: Ctrl) + click, so a plain click can select the text (#34).
@@ -265,11 +277,11 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     setNotice(null);
     setConflictPath(null);
     setSettingsOpen(false);
-    chooseMode(preferredMode ?? 'read', content);
+    chooseMode(document?.reviewBase !== undefined ? 'edit' : preferredMode ?? 'read', content);
     if (scrollTop === undefined) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }));
   }
 
-  async function save(as = false): Promise<boolean> {
+  async function save(as = false, done = false): Promise<boolean> {
     if (shared.current?.editor && shared.current.editor !== self.current) {
       setNotice({ kind: 'info', message: '편집을 누른 뒤 공유 문서를 저장해 주세요.' }); return false;
     }
@@ -280,7 +292,8 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       setNotice({ kind: 'info', message: '브라우저 미리보기에서는 컴퓨터 파일을 저장하지 않습니다. 마크다움 앱에서 저장해 주세요.' });
       return false;
     }
-    if (!as && snapshot.document && snapshot.draft === snapshot.original) return true;
+    const reviewing = snapshot.document?.reviewBase !== undefined;
+    if (!as && snapshot.document && snapshot.draft === snapshot.original && !(done && reviewing)) return true;
     busyRef.current = true;
     setBusy(true);
     const releaseAfterSave = !!shared.current && !shared.current.editor;
@@ -293,6 +306,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       await flushShared();
       const saved = as || !snapshot.document
         ? await saveDocumentAs(snapshot.draft, snapshot.document?.path ?? `${snapshot.name.replace(/\.(md|markdown)$/i, '')}.md`)
+        : reviewing ? await saveDocument(snapshot.document, snapshot.draft, done)
         : await saveDocument(snapshot.document, snapshot.draft);
       if (!saved) return false;
       collectEditorChanges();
@@ -397,6 +411,19 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     finally { handingOff.current = false; busyRef.current = false; setBusy(false); }
   }
 
+  // Finder may ask for a document already displayed in this window. Never
+  // replace a live editing session or interrupt a shared editor.
+  async function checkReview() {
+    const snapshot = current.current;
+    const safe = () => current.current === snapshot && modeRef.current === 'read'
+      && !busyRef.current && !guardResolver.current && !shared.current && !conflictPath;
+    if (!snapshot?.document || snapshot.draft !== snapshot.original || !safe()) return;
+    try {
+      const doc = await native.openPendingReview(snapshot.document.path);
+      if (doc && safe()) installDocument(doc, doc.content, doc.name, 'file');
+    } catch (error) { if (safe()) showError(error); }
+  }
+
   async function reload() {
     if (!current.current?.document || busyRef.current || guardResolver.current || conflictPath || compositionActive.current) return;
     if (shared.current?.editor && shared.current.editor !== self.current) { setNotice({ kind: 'info', message: '편집 중인 창에서 새로고침해 주세요.' }); return; }
@@ -415,7 +442,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       setNotice({ kind: 'info', message: '브라우저 미리보기에서는 파일을 저장하지 않습니다. 편집한 내용은 현재 화면에 남아 있습니다.' });
       return;
     }
-    if (await save()) {
+    if (await save(false, true)) {
       if (shared.current) { try { receiveShared.current(await native.sharedRelease(self.current)); } catch (error) { showError(error); return; } }
       rememberDocumentScroll(); chooseMode('read');
     }
@@ -454,14 +481,14 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const outlineRank = (level: number) => Math.min(level - topLevel, 2);
   const toggleSidebar = shell.toggleSidebar;
   actionRef.current = {
-    find, save, close, toggleEditing, reload, duplicate, yieldEditor, install, seed: tabSeed,
+    find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
     pickBrowserFile: () => input.current?.click(),
     notify: message => setNotice({ kind: 'info', message }), showError,
     composing: () => compositionActive.current, blocked: () => busyRef.current || !!guardResolver.current || !!conflictPath,
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
-    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), reload: call('reload'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
+    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
     return () => register(tabId, null);
   }, [tabId, register]);
   useEffect(() => { onInfo(tabId, { name: session?.name ?? null, path: session?.document?.path ?? null, dirty, empty: session === null }); }, [tabId, onInfo, session?.name, session?.document?.path, dirty, session === null]);
@@ -559,6 +586,8 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         <button className="button quiet new-button" title={shortcutText('새로 만들기 (⌘T)')} onClick={() => void newDocument()} disabled={busy}><FilePlus2 size={17} /><span>새로 만들기</span></button>
         <button className="button quiet open-button" title={shortcutText('열기 (⌘O)')} onClick={() => void open()} disabled={busy}><FolderOpen size={17} /><span>열기</span></button>
         {session && <button className="button quiet save-button" title={shortcutText('저장하기 (⌘S)')} onClick={() => void save()} disabled={busy}><Save size={17} /><span>저장하기</span>{dirty && <span className="dirty-dot" aria-label="저장하지 않은 변경 사항" />}</button>}
+        {mode === 'edit' && session?.document?.reviewBase !== undefined &&
+          <button className="button review-jump" onClick={jumpToChange} title="다음 변경으로 이동 · 완료하면 드래프트 표시가 사라집니다">드래프트 ↓</button>}
       </div>
       <div className="toolbar-end">
         {session && <button className="icon-button" aria-label="페이지 전체 복사" title="페이지 전체 복사" disabled={!pageCopyReady} onClick={copyPage}><ClipboardCopy size={18} /></button>}
@@ -592,7 +621,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {sidebarOpen && <PanelResizer side="left" width={shell.panelWidths.sidebar} label="최근 파일 칸 너비" onResize={(width, done) => shell.resizePanel('sidebar', width, done)} onReset={() => shell.resizePanel('sidebar', null, true)} />}
       <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
         {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
-        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
+        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
       </main>
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}

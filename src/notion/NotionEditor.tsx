@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { aiReviewPlugin } from './editor/aiReview';
 import { editorText } from '../markdown/document';
 import { resolveLocalImage } from '../native';
 import { clipboardFlavors, copyRichClipboard, writePlainClipboard } from './clipboard/native';
@@ -12,6 +13,7 @@ import './styles/editor.css';
 
 type Props = {
   source: string;
+  reviewBase?: string;
   onChange: (source: string) => void;
   onError: (message: string) => void;
   onSnapshotReady?: (read: (() => string | null) | null) => void;
@@ -41,7 +43,7 @@ function imageResolver(documentPath: string | undefined) {
 }
 
 /** Notion-style block editor with the props of components/VisualEditor; `editable={false}` is the reading view. */
-export function NotionEditor({ source, onChange, onError, onSnapshotReady, editable = true, theme = 'light', documentPath, onHeadings, onReady, onLink, title, onCopyPageReady }: Props) {
+export function NotionEditor({ source, reviewBase, onChange, onError, onSnapshotReady, editable = true, theme = 'light', documentPath, onHeadings, onReady, onLink, title, onCopyPageReady }: Props) {
   const docRef = useRef<HTMLDivElement>(null);
   const editor = useRef<NotionEditorInstance | null>(null);
   const onChangeRef = useRef(onChange);
@@ -82,7 +84,8 @@ export function NotionEditor({ source, onChange, onError, onSnapshotReady, edita
         theme,
         changeDelay: 120,
         hooks: inline.with({ resolveImage: imageResolver(documentPath), openBlockMenu, copyText }),
-        plugins: [headingAnchorsPlugin(headings => onHeadingsRef.current?.(headings))],
+        plugins: [headingAnchorsPlugin(headings => onHeadingsRef.current?.(headings)),
+          ...(editable && reviewBase !== undefined ? [aiReviewPlugin(reviewBase)] : [])],
         onChange: markdown => {
           if (disposed || !armed.current || markdown === current.latest) return;
           current.latest = markdown;

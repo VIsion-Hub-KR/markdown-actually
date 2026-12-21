@@ -20,7 +20,7 @@ vi.mock('./native', () => ({
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
-  reportTabs: async () => {}, takeTabSeeds: async () => [], focusOpenPath: async () => false, newWindow: mock.newWindow, tabDragStart: async () => {}, onWindowEvent: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: async () => null, focusOpenPath: async () => false, newWindow: mock.newWindow, tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 let host: HTMLDivElement;

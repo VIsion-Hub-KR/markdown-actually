@@ -1,5 +1,6 @@
 mod clipboard;
 mod document;
+mod draft;
 mod shared;
 mod linked;
 mod tabs;
@@ -81,20 +82,32 @@ async fn open_path(app: AppHandle, path: String) -> Result<NativeDocument, FileE
 }
 
 #[tauri::command]
+async fn open_pending_review(app: AppHandle, path: String) -> Result<Option<NativeDocument>, FileError> {
+    if !draft::registered(Path::new(&path)) { return Ok(None); }
+    let doc = open_path(app, path).await?;
+    Ok(doc.review_base.is_some().then_some(doc))
+}
+
+#[tauri::command]
 async fn save_document(
     app: AppHandle,
     path: String,
     expected_revision: String,
     content: String,
+    review_done: Option<bool>,
 ) -> Result<NativeDocument, FileError> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let result = state.documents.lock().map_err(|_| lock_error())?.save(
+        let mut documents = state.documents.lock().map_err(|_| lock_error())?;
+        let mut saved = documents.save(
             Path::new(&path),
             &expected_revision,
             &content,
-        );
-        result
+        )?;
+        if let Some(done) = review_done {
+            saved.review_base = draft::saved(Path::new(&path), &expected_revision, &saved.revision, done)?;
+        }
+        Ok(saved)
     })
     .await
     .map_err(|_| lock_error())?
@@ -518,6 +531,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 pub fn run() {
+    if draft::agent_command() { return; }
     let builder = tauri::Builder::default();
     // Must be the first plugin so a second instance exits before creating windows.
     #[cfg(windows)]
@@ -528,6 +542,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pick_and_open,
             open_path,
+            open_pending_review,
             save_document,
             trash_document,
             save_document_as,
