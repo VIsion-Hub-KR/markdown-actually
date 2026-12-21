@@ -132,7 +132,16 @@ pub fn agent_command() -> bool {
     let Some(command) = args.next().and_then(|v| v.into_string().ok()) else {
         return false;
     };
-    if matches!(command.as_str(), "--ai-read" | "--ai-propose") {
+    if command == "--ai-capabilities" {
+        if args.next().is_some() {
+            eprintln!("Usage: --ai-capabilities");
+            std::process::exit(1);
+        }
+        // Consumers can query the built executable instead of scanning binary strings.
+        println!("{}", r#"{"protocol":1,"commands":["--ai-read","--ai-propose","--draft-status"]}"#);
+        return true;
+    }
+    if matches!(command.as_str(), "--ai-read" | "--ai-propose" | "--draft-status") {
         let paths = args.map(PathBuf::from).collect::<Vec<_>>();
         if let Err(e) = crate::proposal::agent(&command, &paths) {
             eprintln!("{} {}", e.code, e.message);
