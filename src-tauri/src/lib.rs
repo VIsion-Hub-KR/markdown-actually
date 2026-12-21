@@ -1,6 +1,7 @@
 mod clipboard;
 mod document;
 mod draft;
+mod proposal;
 mod shared;
 mod linked;
 mod tabs;
@@ -86,6 +87,26 @@ async fn open_pending_review(app: AppHandle, path: String) -> Result<Option<Nati
     if !draft::registered(Path::new(&path)) { return Ok(None); }
     let doc = open_path(app, path).await?;
     Ok(doc.review_base.is_some().then_some(doc))
+}
+
+#[tauri::command]
+async fn change_proposal(
+    app: AppHandle,
+    path: String,
+    base: String,
+    token: Option<String>,
+    action: proposal::Action,
+    content: String,
+    author: String,
+) -> Result<NativeDocument, FileError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut docs = state.documents.lock().map_err(|_| lock_error())?;
+        docs.original_text(Path::new(&path), &base)?;
+        docs.proposal(Path::new(&path), &base, token.as_deref(), action, &content, &author)
+    })
+    .await
+    .map_err(|_| lock_error())?
 }
 
 #[tauri::command]
@@ -543,6 +564,7 @@ pub fn run() {
             pick_and_open,
             open_path,
             open_pending_review,
+            change_proposal,
             save_document,
             trash_document,
             save_document_as,

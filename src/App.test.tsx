@@ -783,7 +783,7 @@ describe('toolbar and recent-file sidebar', () => {
   it('lays out the toolbar with Trash between Outline and Edit on macOS', async () => {
     await act(async () => { root.render(<App />); });
     const start = Array.from(host.querySelector('.toolbar-start')!.children);
-    expect(start.map(item => item.getAttribute('aria-label') ?? item.className)).toEqual(['사이드바 열기 또는 닫기', 'button quiet new-button', 'button quiet open-button', 'button quiet save-button']);
+    expect(start.map(item => item.getAttribute('aria-label') ?? item.className)).toEqual(['사이드바 열기 또는 닫기', 'button quiet new-button', 'button quiet open-button', 'button quiet save-button', 'button proposal-start']);
     expect(host.querySelector('.app-mark')).toBeNull();
     expect(toggle()!.title).toBe('사이드바 (⌘\\)');
     expect(toolbarButton('새로 만들기')!.title).toBe('새로 만들기 (⌘T)');

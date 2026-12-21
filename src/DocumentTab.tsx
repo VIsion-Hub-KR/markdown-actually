@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
+import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalPanel';
 import { FindBar } from './components/FindBar';
 import { ImageViewer, type ViewerImage } from './components/ImageViewer';
 import { PanelResizer } from './components/PanelResizer';
@@ -69,6 +70,8 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const proposal = session?.document?.proposal;
   const [guardOpen, setGuardOpen] = useState(false);
   const [conflictPath, setConflictPath] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -250,6 +253,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function duplicate() {
+    if (current.current?.document?.proposal) return;
     if (!current.current || busyRef.current || guardResolver.current || conflictPath || compositionActive.current) return;
     collectEditorChanges(); busyRef.current = true; setBusy(true);
     firstDuplicate.current = !shared.current;
@@ -267,6 +271,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   function installDocument(document: NativeDocument | null, content: string, name: string, kind: Session['kind'], preferredMode?: Mode, scrollTop?: number) {
     setFindOpen(false);
+    setPrompt(null);
     editorSnapshot.current = null;
     pendingScroll.current = scrollTop ?? null;
     compositionActive.current = false;
@@ -281,7 +286,31 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     if (scrollTop === undefined) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }));
   }
 
+  async function decide(action: Exclude<Prompt, 'preview'>, author: string) {
+    setPrompt(null);
+    if (busyRef.current || compositionActive.current || shared.current) return;
+    collectEditorChanges();
+    const snapshot = current.current;
+    if (!snapshot?.document) return;
+    if (action === 'start' && snapshot.draft !== snapshot.original) {
+      showError('편집 중인 문서를 저장한 다음 시작해 주세요.'); return;
+    }
+    if (action === 'request' && snapshot.draft === (snapshot.document.proposal?.preservedOriginal ?? snapshot.document.reviewBase)) {
+      showError('원본과 다른 부분이 없습니다. 수정한 뒤 검토를 요청해 주세요.'); return;
+    }
+    busyRef.current = true; setBusy(true);
+    try {
+      const saved = await native.changeProposal(snapshot.document, action, snapshot.draft, author);
+      installDocument(saved, saved.content, saved.name, 'file', undefined, scrollRef.current?.scrollTop);
+      if (action === 'approve') setNotice({ kind: 'info', message: '승인한 내용을 원본에 반영했습니다.' });
+    } catch (error) {
+      if (isConflict(error)) setConflictPath(snapshot.document.path);
+      else showError(error);
+    } finally { busyRef.current = false; setBusy(false); }
+  }
+
   async function save(as = false, done = false): Promise<boolean> {
+    if (prompt) return false;
     if (shared.current?.editor && shared.current.editor !== self.current) {
       setNotice({ kind: 'info', message: '편집을 누른 뒤 공유 문서를 저장해 주세요.' }); return false;
     }
@@ -319,7 +348,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         current.current = next;
         return next;
       });
-      setNotice({ kind: 'info', message: safeToLeave ? '파일에 저장했습니다.' : '파일에 저장했습니다. 저장 중 추가한 변경 사항은 아직 저장하지 않았습니다.' });
+      setNotice({ kind: 'info', message: saved.proposal && safeToLeave ? '드래프트에 저장했습니다. 원본은 그대로입니다.' : safeToLeave ? '파일에 저장했습니다.' : '파일에 저장했습니다. 저장 중 추가한 변경 사항은 아직 저장하지 않았습니다.' });
       setConflictPath(null);
       if (shared.current) {
         await flushShared(); receiveShared.current(await native.sharedCommit(self.current, saved, snapshot.draft));
@@ -417,7 +446,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     const snapshot = current.current;
     const safe = () => current.current === snapshot && modeRef.current === 'read'
       && !busyRef.current && !guardResolver.current && !shared.current && !conflictPath;
-    if (!snapshot?.document || snapshot.draft !== snapshot.original || !safe()) return;
+    if (!snapshot?.document || snapshot.document.proposal || prompt || snapshot.draft !== snapshot.original || !safe()) return;
     try {
       const doc = await native.openPendingReview(snapshot.document.path);
       if (doc && safe()) installDocument(doc, doc.content, doc.name, 'file');
@@ -425,6 +454,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function reload() {
+    if (prompt) return;
     if (!current.current?.document || busyRef.current || guardResolver.current || conflictPath || compositionActive.current) return;
     if (shared.current?.editor && shared.current.editor !== self.current) { setNotice({ kind: 'info', message: '편집 중인 창에서 새로고침해 주세요.' }); return; }
     if (!await guardChanges() || busyRef.current) return;
@@ -433,6 +463,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function toggleEditing() {
+    if (prompt) return;
     if (!current.current || busyRef.current || guardResolver.current || conflictPath || compositionActive.current || handingOff.current) return;
     if (mode === 'read') { try { await requestEditing(); } catch (error) { showError(error); } return; }
     collectEditorChanges();
@@ -442,6 +473,10 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       setNotice({ kind: 'info', message: '브라우저 미리보기에서는 파일을 저장하지 않습니다. 편집한 내용은 현재 화면에 남아 있습니다.' });
       return;
     }
+    if (current.current.document?.proposal) {
+      if (!current.current.document.proposal.conflict && current.current.document.proposal.status !== 'returned' && !shared.current) setPrompt('approve');
+      return;
+    }
     if (await save(false, true)) {
       if (shared.current) { try { receiveShared.current(await native.sharedRelease(self.current)); } catch (error) { showError(error); return; } }
       rememberDocumentScroll(); chooseMode('read');
@@ -449,6 +484,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function close(quitting = false): Promise<boolean> {
+    if (prompt) return false;
     const approved = quitting || !shared.current || shared.current.members.length <= 1;
     if (busyRef.current || !await guardChanges(!quitting)) return false;
     busyRef.current = true; setBusy(true);
@@ -484,7 +520,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
     pickBrowserFile: () => input.current?.click(),
     notify: message => setNotice({ kind: 'info', message }), showError,
-    composing: () => compositionActive.current, blocked: () => busyRef.current || !!guardResolver.current || !!conflictPath,
+    composing: () => compositionActive.current, blocked: () => !!prompt || busyRef.current || !!guardResolver.current || !!conflictPath,
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
@@ -573,30 +609,32 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     } else setNotice({ kind: 'info', message: `이 링크는 현재 화면에서 열 수 없습니다: ${href}` });
   }
 
-  const trashUnavailable = sharedInfo && sharedInfo.members.length > 1 ? '같은 문서를 연 다른 탭을 먼저 닫아 주세요.'
+  const trashUnavailable = proposal ? '드래프트를 먼저 검토해 주세요.' : sharedInfo && sharedInfo.members.length > 1 ? '같은 문서를 연 다른 탭을 먼저 닫아 주세요.'
     : mode !== 'read' || dirty ? '편집을 마친 뒤 휴지통으로 이동할 수 있습니다.' : null;
   const moreRecent = shell.hasMoreRecentFiles && <button className="button quiet recent-more" aria-label="최근 파일 더 보기" onClick={shell.showMoreRecentFiles}>더 보기</button>;
 
   return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true}>
     <input ref={input} className="sr-only" type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={browserFile} aria-label="마크다운 파일 선택" />
-    <div className="app-content" inert={guardOpen || !!conflictPath}>
+    <div className="app-content" inert={guardOpen || !!conflictPath || !!prompt || (busy && !!proposal)}>
     <header className="toolbar">
       <div className="toolbar-start">
         {session && <button className={`icon-button sidebar-toggle ${sidebarOpen ? 'active' : ''}`} aria-label="사이드바 열기 또는 닫기" title={shortcutText('사이드바 (⌘\\)')} aria-pressed={sidebarOpen} onClick={toggleSidebar}><PanelLeft size={18} /></button>}
         <button className="button quiet new-button" title={shortcutText('새로 만들기 (⌘T)')} onClick={() => void newDocument()} disabled={busy}><FilePlus2 size={17} /><span>새로 만들기</span></button>
         <button className="button quiet open-button" title={shortcutText('열기 (⌘O)')} onClick={() => void open()} disabled={busy}><FolderOpen size={17} /><span>열기</span></button>
         {session && <button className="button quiet save-button" title={shortcutText('저장하기 (⌘S)')} onClick={() => void save()} disabled={busy}><Save size={17} /><span>저장하기</span>{dirty && <span className="dirty-dot" aria-label="저장하지 않은 변경 사항" />}</button>}
+        {session?.document && isNative() && session.document.reviewBase === undefined && (mode === 'read' || !dirty) &&
+          <button className="button proposal-start" disabled={busy || dirty || !!sharedInfo} title={sharedInfo ? '같은 문서의 다른 창을 닫고 시작하세요.' : '원본을 유지한 채 수정하기'} onClick={() => setPrompt('start')}>드래프트 시작</button>}
         {mode === 'edit' && session?.document?.reviewBase !== undefined &&
-          <button className="button review-jump" onClick={jumpToChange} title="다음 변경으로 이동 · 완료하면 드래프트 표시가 사라집니다">드래프트 ↓</button>}
+          <button className="button review-jump" onClick={jumpToChange} title="다음 변경으로 이동">드래프트 ↓</button>}
       </div>
       <div className="toolbar-end">
         {session && <button className="icon-button" aria-label="페이지 전체 복사" title="페이지 전체 복사" disabled={!pageCopyReady} onClick={copyPage}><ClipboardCopy size={18} /></button>}
         {session && <button className="icon-button" aria-label="찾기" title={shortcutText('찾기 (⌘F)')} onClick={find}><Search size={18} /></button>}
-        {session && <button className="icon-button" aria-label="같은 문서 새 창" title="같은 문서 새 창" disabled={busy || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
+        {session && <button className="icon-button" aria-label="같은 문서 새 창" title="같은 문서 새 창" disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
         {session && <button className="icon-button" aria-label="새로고침" title={shortcutText('새로고침 (⌘R)')} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} title="목차" aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}
         {session?.document && isNative() && !isWindows() && <button className="icon-button" aria-label="휴지통으로 이동" title={trashUnavailable ?? '휴지통으로 이동'} disabled={busy || !!trashUnavailable} onClick={() => void trash()}><Trash2 size={18} /></button>}
-        {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={mode === 'read' ? '문서 편집' : '저장하고 읽기로 돌아가기'} title={shortcutText(`${mode === 'read' ? '문서 편집' : '저장하고 읽기로 돌아가기'} (⌘↵)`)} aria-keyshortcuts={ariaShortcut('Meta+Enter')} aria-pressed={mode !== 'read'} disabled={busy} onClick={() => void toggleEditing()}>{mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : '완료'}</span></button>}
+        {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={mode === 'read' ? '문서 편집' : proposal ? '승인하고 원본에 반영' : '저장하고 읽기로 돌아가기'} title={shortcutText(`${mode === 'read' ? '문서 편집' : proposal ? '승인하고 원본에 반영' : '저장하고 읽기로 돌아가기'} (⌘↵)`)} aria-keyshortcuts={ariaShortcut('Meta+Enter')} aria-pressed={mode !== 'read'} disabled={busy || !!proposal?.conflict || proposal?.status === 'returned'} onClick={() => void toggleEditing()}>{mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : proposal ? '승인' : '완료'}</span></button>}
         <button className="icon-button theme-toggle" aria-label={dark ? '밝은 모드로 전환' : '다크모드 켜기'} title={dark ? '밝은 모드로 전환' : '다크모드 켜기'} aria-pressed={dark} onClick={shell.toggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <div className="settings-anchor">
           <button className="icon-button" aria-label="더 보기" title="더 보기" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)}><MoreHorizontal size={21} /></button>
@@ -609,6 +647,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       </div>
     </header>
     <div className="tab-strip-space" aria-hidden="true" />{/* the window's one tab strip sits here */}
+    {proposal && <ProposalBar info={proposal} disabled={busy} prompt={setPrompt} />}
     {session && <FindBar open={findOpen} documentKey={session.key} onClose={() => setFindOpen(false)} />}
 
     {notice && <div className={`notice ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}><span>{notice.message}</span><button className="icon-button" aria-label="안내 닫기" onClick={() => setNotice(null)}><X size={16} /></button></div>}
@@ -627,9 +666,10 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
       {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
-    <footer className="status-bar"><span className="status-left"><span className="status-state">{session ? (dirty ? '저장하지 않은 변경 사항' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span>{session?.document?.path && <nav className={`status-path${pathKeyHeld ? ' reveal-ready' : ''}`} aria-label="파일 위치" title={session.document.path} onMouseMove={event => { pathHovered.current = true; setPathKeyHeld(withRevealKey(event)); }} onMouseLeave={() => { pathHovered.current = false; setPathKeyHeld(false); }}>{pathCrumbs(session.document.path).map((crumb, index) => <span key={crumb.path} className="status-crumb">{index > 0 && <span className="status-crumb-separator" aria-hidden="true">›</span>}<span className={`status-crumb-name${crumb.file ? ' file' : ''}`} title={isNative() ? `${crumb.path}\n${revealKey}+클릭: ${revealLabel}에서 ${crumb.file ? '이 파일 보기' : '이 폴더 열기'}` : crumb.path} onClick={event => { if (isNative() && withRevealKey(event)) { event.preventDefault(); void native.revealPath(crumb.path).catch(showError); } }}>{crumb.label}</span></span>)}</nav>}</span><span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
+    <footer className="status-bar"><span className="status-left"><span className="status-state">{session ? (dirty ? '저장하지 않은 변경 사항' : proposal ? '드래프트 저장됨' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span>{session?.document?.path && <nav className={`status-path${pathKeyHeld ? ' reveal-ready' : ''}`} aria-label="파일 위치" title={session.document.path} onMouseMove={event => { pathHovered.current = true; setPathKeyHeld(withRevealKey(event)); }} onMouseLeave={() => { pathHovered.current = false; setPathKeyHeld(false); }}>{pathCrumbs(session.document.path).map((crumb, index) => <span key={crumb.path} className="status-crumb">{index > 0 && <span className="status-crumb-separator" aria-hidden="true">›</span>}<span className={`status-crumb-name${crumb.file ? ' file' : ''}`} title={isNative() ? `${crumb.path}\n${revealKey}+클릭: ${revealLabel}에서 ${crumb.file ? '이 파일 보기' : '이 폴더 열기'}` : crumb.path} onClick={event => { if (isNative() && withRevealKey(event)) { event.preventDefault(); void native.revealPath(crumb.path).catch(showError); } }}>{crumb.label}</span></span>)}</nav>}</span><span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
     </div>
 
+    {prompt && session?.document && <ProposalDialog action={prompt} document={session.document} onCancel={() => setPrompt(null)} onConfirm={(action, author) => void decide(action, author)} />}
     {viewer && <ImageViewer images={viewer.images} start={viewer.start} onClose={() => setViewer(null)} />}
     {guardOpen && <div className="dialog-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-description"><div className="dialog-icon"><FileText size={25} /></div><h2 id="unsaved-title">변경 사항을 저장할까요?</h2><p id="unsaved-description">‘{current.current?.name}’에 저장하지 않은 변경 사항이 있습니다.</p><div className="dialog-actions"><button className="button" onClick={() => answerGuard(false)} autoFocus>취소</button><button className="button" onClick={() => answerGuard(true)}>저장하지 않음</button><button className="button primary" disabled={busy} onClick={async () => { if (await save()) answerGuard(true); }}>저장</button></div></section></div>}
     {conflictPath && <div className="dialog-backdrop conflict-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title"><h2 id="conflict-title">파일이 다른 곳에서 변경됐습니다</h2><p>편집 중인 내용은 그대로 남아 있습니다. 다른 이름으로 저장하거나, 현재 편집을 버리고 디스크의 파일을 다시 열 수 있습니다.</p><div className="dialog-actions conflict-actions"><button className="button" disabled={busy} onClick={() => setConflictPath(null)}>계속 편집</button><button className="button" disabled={busy} onClick={async () => { if (await replaceFromDisk(conflictPath) && guardResolver.current) answerGuard(false); }}>디스크 파일 다시 열기</button><button className="button primary" disabled={busy} onClick={async () => { if (await save(true)) { setConflictPath(null); if (guardResolver.current) answerGuard(true); } }}>다른 이름으로 저장</button></div></section></div>}

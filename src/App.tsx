@@ -369,7 +369,10 @@ export default function App() {
   }, []);
   useEffect(() => {
     let stop: (() => void) | undefined, disposed = false;
-    void native.onWindowFocus(() => setFocusCount(value => value + 1)).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(() => {});
+    void native.onWindowFocus(() => {
+      setFocusCount(value => value + 1);
+      actions.current.get(activeRef.current)?.checkReview();
+    }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(() => {});
     return () => { disposed = true; stop?.(); };
   }, []);
   const sidebarVisible = sidebarOpen && !(infos[activeId] ?? emptyInfo).empty;

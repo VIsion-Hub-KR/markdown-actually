@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (event: string, handler:
   const item = { event, handler, target: options?.target }; bus.handlers.push(item);
   return () => { bus.handlers = bus.handlers.filter(value => value !== item); };
 } }));
-import { existingPaths, onCloseRequested, onOpenPaths, onSharedDocument, setPageZoom } from './native';
+import { saveDocument, changeProposal, existingPaths, onCloseRequested, onOpenPaths, onSharedDocument, setPageZoom } from './native';
 
 // Tauri 2.11.6 delivers targeted emits to every Any listener. Explicit targets
 // are required; the caller's webview does not scope listen() automatically.
@@ -71,4 +71,19 @@ it('checks visible recent paths beyond the native command limit in order', async
   await expect(existingPaths(paths)).resolves.toEqual(expected);
   expect(bus.invoke).toHaveBeenNthCalledWith(1, 'existing_paths', { paths: paths.slice(0, 50) });
   expect(bus.invoke).toHaveBeenNthCalledWith(2, 'existing_paths', { paths: paths.slice(50) });
+});
+
+it('routes an intermediate draft save only to the proposal store even with the legacy done flag', async () => {
+  const doc = {
+    path: '/docs/note.md', name: 'note.md', revision: 'base', content: 'two', reviewBase: 'one',
+    proposal: { ai: true, author: 'AI', status: 'private' as const, token: 't1', conflict: false, updated: 123 },
+  };
+  await saveDocument(doc, 'three', true);
+  expect(bus.invoke).toHaveBeenCalledExactlyOnceWith('change_proposal', {
+    path: doc.path, base: 'base', token: 't1', action: 'save', content: 'three', author: '',
+  });
+  await changeProposal(doc, 'approve', 'three');
+  expect(bus.invoke).toHaveBeenLastCalledWith('change_proposal', {
+    path: doc.path, base: 'base', token: 't1', action: 'approve', content: 'three', author: '',
+  });
 });

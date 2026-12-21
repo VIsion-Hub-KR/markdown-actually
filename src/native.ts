@@ -10,6 +10,26 @@ export interface NativeDocument {
   content: string;
   revision: string;
   reviewBase?: string;
+  proposal?: ProposalInfo;
+}
+
+export interface ProposalInfo {
+  token: string;
+  author: string;
+  ai: boolean;
+  status: 'private' | 'requested' | 'returned';
+  updated: number;
+  conflict: boolean;
+  preservedOriginal?: string;
+}
+
+export type ProposalAction = 'start' | 'save' | 'request' | 'approve' | 'return' | 'discard';
+
+export function changeProposal(doc: NativeDocument, action: ProposalAction, content: string, author = ''): Promise<NativeDocument> {
+  requireNative();
+  return invoke('change_proposal', {
+    path: doc.path, base: doc.revision, token: doc.proposal?.token ?? null, action, content, author,
+  });
 }
 
 export function isNative(): boolean {
@@ -36,6 +56,7 @@ export function openPendingReview(path: string): Promise<NativeDocument | null> 
 
 export async function saveDocument(doc: NativeDocument, content: string, reviewDone = false): Promise<NativeDocument> {
   requireNative();
+  if (doc.proposal) return changeProposal(doc, 'save', content);
   return invoke('save_document', { path: doc.path, expectedRevision: doc.revision, content,
     ...(doc.reviewBase !== undefined && { reviewDone }) });
 }

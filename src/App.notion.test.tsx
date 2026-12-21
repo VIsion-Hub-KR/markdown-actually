@@ -7,7 +7,7 @@ import App from './App';
 const mock = vi.hoisted(() => ({
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
   closeListener: undefined as undefined | ((quitting?: boolean) => void),
-  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(), revealPath: vi.fn(),
+  openPath: vi.fn(), changeProposal: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(), revealPath: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
@@ -17,7 +17,7 @@ vi.mock('./native', () => ({
   onOpenPaths: async () => () => {},
   onCloseRequested: async (callback: typeof mock.closeListener) => { mock.closeListener = callback; return () => {}; },
   takePendingPaths: async () => ['/docs/문서.md'], openPath: mock.openPath,
-  saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose,
+  changeProposal: mock.changeProposal, saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose,
   resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal, openLocal: mock.openLocal, revealPath: mock.revealPath,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
@@ -330,5 +330,71 @@ describe('AI draft review', () => {
     expect(saved).not.toContain('<u>');
     expect(doc().getAttribute('contenteditable')).toBe('false');
     expect(doc().querySelector('.ai-change')).toBeNull();
+  });
+});
+
+describe('original-preserving proposals', () => {
+  const info = { token: 'p1', author: '기획팀', status: 'private', updated: 1000, conflict: false, ai: false };
+  const base = { ...file, content: '일정은 수요일입니다.' };
+  const proposal = { ...base, reviewBase: base.content, content: '일정은 목요일입니다.', proposal: info };
+  const click = async (text: string) => act(async () => {
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button')].filter(b => b.textContent === text);
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons[buttons.length - 1].click();
+  });
+  it('starts manually, shows the original, requests review and returns without writing to the source', async () => {
+    mock.openPath.mockResolvedValueOnce(base);
+    await act(async () => { root.render(<App />); });
+    await click('드래프트 시작');
+    const input = host.querySelector<HTMLInputElement>('.proposal-dialog input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '기획팀');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const started = { ...proposal, content: base.content };
+    mock.changeProposal.mockResolvedValueOnce(started);
+    await click('드래프트 시작');
+    expect(mock.changeProposal).toHaveBeenCalledWith(base, 'start', base.content, '기획팀');
+    expect(host.textContent).toContain('이 기기에만 저장');
+    await click('원본 보기');
+    expect(host.querySelector('.proposal-dialog pre')?.textContent).toBe(base.content);
+    await click('닫기');
+    await act(async () => { doc().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await click('검토 요청');
+    expect(host.textContent).toContain('.markdaum');
+    mock.changeProposal.mockResolvedValueOnce({ ...proposal, proposal: { ...info, status: 'requested' } });
+    await click('검토 요청');
+    expect(host.textContent).toContain('검토 요청됨');
+    expect(doc().querySelector('.ai-change')?.textContent).toBe('목');
+    await click('반려');
+    mock.changeProposal.mockResolvedValueOnce({ ...proposal, proposal: { ...info, status: 'returned' } });
+    await click('반려');
+    expect(host.textContent).toContain('다시 검토 요청');
+    expect(mock.saveDocument).not.toHaveBeenCalled();
+  });
+  it('requires explicit confirmation to approve and retains review after cancel', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...proposal, proposal: { ...info, ai: true, author: 'AI' } });
+    await act(async () => { root.render(<App />); });
+    expect(doc().getAttribute('contenteditable')).toBe('true');
+    await menu('toggle-edit');
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+    await click('취소');
+    expect(doc().querySelector('.ai-change')).toBeTruthy();
+    await click('승인');
+    mock.changeProposal.mockResolvedValueOnce({ ...base, content: proposal.content });
+    await click('승인하고 원본에 반영');
+    expect(mock.changeProposal.mock.calls[0].slice(1)).toEqual(['approve', proposal.content, '']);
+    expect(doc().getAttribute('contenteditable')).toBe('false');
+    expect(doc().querySelector('.ai-change')).toBeNull();
+    expect(host.querySelector('.proposal-bar')).toBeNull();
+    expect(mock.saveDocument).not.toHaveBeenCalled();
+  });
+  it('does not approve a stale proposal with the edit shortcut', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...proposal, proposal: { ...info, conflict: true } });
+    await act(async () => { root.render(<App />); });
+    await menu('toggle-edit');
+    expect(host.textContent).toContain('판본 충돌');
+    expect(host.querySelector('.proposal-dialog')).toBeNull();
+    expect(mock.changeProposal).not.toHaveBeenCalled();
   });
 });
