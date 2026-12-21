@@ -127,3 +127,26 @@ describe('인라인 왕복 안정성 (무작위 300건)', () => {
     }
   });
 });
+
+describe('굵은 인용문 바로 뒤의 한글 조사', () => {
+  it.each(['“확인”', '‘수정’', '"검토"', "'완료'", '「안내」', '『책』'])('%s의 따옴표까지만 굵게 표시한다', quoted => {
+    const source = `**${quoted}**을 누르세요.`;
+    expect(read(source)).toBe(`{b:${quoted}}을 누르세요.`);
+    expect(read(write(source))).toBe(read(source));
+  });
+
+  it('한 줄에 여러 인용문이 있어도 조사를 포함하지 않는다', () => {
+    expect(read('**“가”**는 **“나”**와 다릅니다.')).toBe('{b:“가”}는 {b:“나”}와 다릅니다.');
+    const doc = parseNotionMarkdown('- **“기록”** 또는 **“일정”**을 읽습니다.');
+    expect(doc.textContent).toBe('“기록” 또는 “일정”을 읽습니다.');
+    expect(parseNotionMarkdown(serializeNotionMarkdown(doc)).textContent).toBe(doc.textContent);
+  });
+
+  it('코드, 이스케이프, 불완전한 표기와 다른 언어의 경계를 보존한다', () => {
+    expect(read('`**“가”**는`')).toBe('{code:**“가”**는}');
+    expect(read('\\*\\*“가”\\*\\*는')).toBe('**“가”**는');
+    expect(read('**“가”는')).toBe('**“가”는');
+    expect(read('**“A”**s')).toBe('**“A”**s');
+    expect(read('**가**는')).toBe('{b:가}는');
+  });
+});

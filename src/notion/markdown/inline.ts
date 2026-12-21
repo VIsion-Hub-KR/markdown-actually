@@ -243,7 +243,11 @@ class InlineParser {
         const right = !isWs(before) && (!isPunct(before) || isWs(after) || isPunct(after));
         if (c === '~' && n !== 2) { text(c.repeat(n)); p += n; continue; }
         const open = c === '_' ? left && (!right || isPunct(before)) : left;
-        const close = c === '_' ? right && (!left || isPunct(after)) : right;
+        // Korean particles attach directly to a quoted label, e.g. **“확인”**을.
+        // Only a doubled asterisk may close here. Code and escapes bypass this branch.
+        const quotedKorean = c === '*' && n === 2 && /["'”’」』]/u.test(before ?? '')
+          && /\p{Script=Hangul}/u.test(after ?? '');
+        const close = c === '_' ? right && (!left || isPunct(after)) : right || quotedKorean;
         items.push({ k: 'delim', ch: c, len: n, orig: n, open, close });
         p += n; continue;
       }
