@@ -364,12 +364,33 @@ impl DocumentStore {
     }
 }
 
+// No author, path, proposal token, or document text is returned by this probe.
+fn review_status(doc: &NativeDocument) -> &'static str {
+    match &doc.proposal {
+        Some(p) if p.conflict => "conflict",
+        Some(p) => match p.status {
+            Status::Private => "private",
+            Status::Requested => "requested",
+            Status::Returned => "returned",
+        },
+        None if doc.review_base.is_some() => "legacy",
+        None => "none",
+    }
+}
+
 // A client must read the current text and present its token when proposing.
 // No direct file write or best-effort rollback is involved.
 pub fn agent(command: &str, args: &[PathBuf]) -> Result<(), FileError> {
     let path = args.first().ok_or_else(invalid)?;
     let mut docs = DocumentStore::default();
     let doc = docs.open(path)?;
+    if command == "--draft-status" {
+        if args.len() != 1 {
+            return Err(invalid());
+        }
+        println!("{}", serde_json::json!({"status": review_status(&doc)}));
+        return Ok(());
+    }
     let path = Path::new(&doc.path);
     if doc
         .proposal
@@ -475,6 +496,16 @@ mod tests {
         )
     }
     #[test]
+    fn status_distinguishes_local_proposals_and_legacy_reviews() {
+        let (_dir, _path, mut docs, mut doc) = fixture();
+        assert_eq!(review_status(&doc), "none");
+        doc.review_base = Some("previous".into());
+        assert_eq!(review_status(&doc), "legacy");
+        let private = apply(&mut docs, &doc, Start, "").unwrap();
+        assert_eq!(review_status(&private), "private");
+    }
+
+    #[test]
     fn request_return_resubmit_and_approve_across_workspaces() {
         let (_dir, path, mut docs, doc) = fixture();
         let before = fs::read(&path).unwrap();
@@ -496,12 +527,14 @@ mod tests {
         assert!(!source.local.exists());
         let mut other_docs = DocumentStore::default();
         let review = other_docs.open(&copy).unwrap();
+        assert_eq!(review_status(&review), "requested");
         assert_eq!(review.content, next.content);
         assert_eq!(review.proposal.as_ref().unwrap().author, "기획팀");
         assert_eq!(review.proposal.as_ref().unwrap().status, Status::Requested);
         let returned = apply(&mut other_docs, &review, Return, &review.content).unwrap();
         assert_eq!(returned.proposal.as_ref().unwrap().status, Status::Returned);
         assert!(apply(&mut other_docs, &returned, Approve, "반려된 제안").is_err());
+        assert_eq!(review_status(&returned), "returned");
         assert_eq!(fs::read(&copy).unwrap(), before);
         fs::copy(&dest.shared, &source.shared).unwrap();
         assert!(apply(&mut docs, &request, Approve, "구판").is_err());
@@ -531,6 +564,7 @@ mod tests {
         assert!(apply(&mut docs, &next, Approve, "덮어쓰기").is_err());
         let conflict = docs.open(&path).unwrap();
         assert!(conflict.proposal.as_ref().unwrap().conflict);
+        assert_eq!(review_status(&conflict), "conflict");
         assert_eq!(conflict.content, "수정안");
         assert!(apply(&mut docs, &conflict, Approve, "덮어쓰기").is_err());
         let original = apply(&mut docs, &conflict, Discard, "").unwrap();
