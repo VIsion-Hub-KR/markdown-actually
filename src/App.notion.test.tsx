@@ -86,6 +86,23 @@ describe('App with the Notion editor', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('찾을 수 없습니다');
   });
 
+  it.each(['/Users/demo/공유 폴더/문서 #1.md', 'C:\\공유 폴더\\문서 #1.md'])('copies the full path as plain text: %s', async path => {
+    mock.openPath.mockResolvedValue({ ...file, path, name: '문서 #1.md' });
+    mock.invoke.mockResolvedValue(undefined);
+    await act(async () => { root.render(<App />); });
+    const button = host.querySelector<HTMLButtonElement>('.status-path + button[aria-label="파일 경로 복사"]')!;
+    await act(async () => { button.click(); });
+    expect(mock.invoke).toHaveBeenCalledExactlyOnceWith('clipboard_write_rich', { plain: path, html: '', notionJson: '', notionText: '' });
+    expect(button.title).toBe('파일 경로 복사됨');
+    expect(mock.revealPath).not.toHaveBeenCalled();
+    expect(dirty()).toBe(false);
+
+    mock.invoke.mockRejectedValueOnce(new Error('pasteboard busy'));
+    await act(async () => { button.click(); });
+    expect(button.title).toBe('파일 경로 복사');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('파일 경로를 복사하지 못했습니다');
+  });
+
   it('the status bar shows the file location; only ⌘+click opens a folder or shows the file in Finder', async () => {
     mock.revealPath.mockResolvedValue(undefined);
     await act(async () => { root.render(<App />); });

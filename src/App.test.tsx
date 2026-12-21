@@ -816,6 +816,7 @@ describe('toolbar and recent-file sidebar', () => {
     await act(async () => { toolbarButton('새로 만들기')!.click(); });
     expect(tabNames()).toEqual(['first', '제목 없는 문서']);
     expect(page().querySelector('[aria-label="시각 편집 테스트"]')).toBeTruthy();
+    expect(page().querySelector('[aria-label="파일 경로 복사"]')).toBeNull();
     expect(page().querySelector('.status-bar')?.textContent).toContain('새 문서 · 아직 저장하지 않음');
   });
 
