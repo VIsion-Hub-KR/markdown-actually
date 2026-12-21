@@ -22,7 +22,7 @@ vi.mock('./native', () => ({
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
-  reportTabs: async () => {}, takeTabSeeds: async () => [], focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: async () => null, focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 // BOM, CRLF, extra blank lines and trailing spaces: the editor's own serialization would not give these bytes back.
@@ -280,5 +280,55 @@ describe('App with the Notion editor', () => {
     // A linked document opens in its own tab next to this one.
     expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
     expect(host.querySelector('.tab-page:not(.inactive) article .nb-heading')?.textContent).toBe('다른 문서');
+  });
+});
+
+describe('AI draft review', () => {
+  const review = {
+    ...file, content: '## 일정\n\n발표는 금요일입니다.\n\n- **추가한 문장**\n',
+    reviewBase: '## 일정\n\n발표는 수요일입니다.\n',
+  };
+  it('starts in edit mode and finishes even without typing, without inserting formatting', async () => {
+    mock.openPath.mockResolvedValueOnce(review);
+    await act(async () => { root.render(<App />); });
+    expect(doc().getAttribute('contenteditable')).toBe('true');
+    const highlighted = [...doc().querySelectorAll('.ai-change')].map(n => n.textContent).join('');
+    expect(highlighted).toContain('금');
+    expect(highlighted).toContain('추가한 문장');
+    expect(highlighted).not.toContain('일정');
+    expect(host.querySelector('.review-jump')).toBeTruthy();
+    expect(dirty()).toBe(false);
+    mock.saveDocument.mockResolvedValueOnce({ ...file, content: review.content });
+    await menu('toggle-edit');
+    expect(mock.saveDocument).toHaveBeenCalledWith(review, review.content, true);
+    expect(doc().getAttribute('contenteditable')).toBe('false');
+    expect(doc().querySelector('.ai-change')).toBeNull();
+    expect(host.querySelector('.review-jump')).toBeNull();
+    await menu('toggle-edit');
+    expect(doc().querySelector('.ai-change')).toBeNull();
+  });
+
+  it('keeps review after a failed save or intermediate save, clears it after successful Done', async () => {
+    mock.openPath.mockResolvedValueOnce(review);
+    await act(async () => { root.render(<App />); });
+    await act(async () => { doc().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    mock.saveDocument.mockRejectedValueOnce(new Error('쓰기 실패'));
+    await menu('toggle-edit');
+    expect(doc().getAttribute('contenteditable')).toBe('true');
+    expect(doc().querySelector('.ai-change')).toBeTruthy();
+    expect(host.textContent).toContain('쓰기 실패');
+    mock.saveDocument.mockImplementationOnce(async (_, content) => ({ ...review, content, revision: 'r2' }));
+    await menu('save');
+    expect(mock.saveDocument.mock.calls[1][2]).toBe(false);
+    expect(doc().querySelector('.ai-change')).toBeTruthy();
+    mock.saveDocument.mockImplementationOnce(async (_, content) => ({ ...file, content, revision: 'r3' }));
+    await menu('toggle-edit');
+    const [, saved, done] = mock.saveDocument.mock.calls[2];
+    expect(done).toBe(true);
+    expect(saved).not.toEqual(review.content);
+    expect(saved).not.toContain('ai-change');
+    expect(saved).not.toContain('<u>');
+    expect(doc().getAttribute('contenteditable')).toBe('false');
+    expect(doc().querySelector('.ai-change')).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ const mock = vi.hoisted(() => ({
   close: undefined as undefined | ((quitting: boolean) => void),
   events: {} as Record<string, (payload: unknown) => void>,
   editorSnapshot: null as string | null,
-  takePendingPaths: vi.fn(), openPath: vi.fn(), confirmClose: vi.fn(), cancelQuit: vi.fn(), newWindow: vi.fn(), focusOpenPath: vi.fn(),
+  takePendingPaths: vi.fn(), openPath: vi.fn(), confirmClose: vi.fn(), cancelQuit: vi.fn(), newWindow: vi.fn(), focusOpenPath: vi.fn(), openPendingReview: vi.fn(),
   takeTabSeeds: vi.fn(), tabDragStart: vi.fn(), reportTabs: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), trashDocument: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, callback: typeof mock.menu) => { if (name === 'menu-action') mock.menu = callback; return () => {}; } }));
@@ -33,7 +33,7 @@ vi.mock('./native', () => ({
   trashDocument: mock.trashDocument,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
   sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
-  newWindow: mock.newWindow, focusOpenPath: mock.focusOpenPath, takeTabSeeds: mock.takeTabSeeds, reportTabs: mock.reportTabs,
+  newWindow: mock.newWindow, focusOpenPath: mock.focusOpenPath, openPendingReview: mock.openPendingReview, takeTabSeeds: mock.takeTabSeeds, reportTabs: mock.reportTabs,
   tabDragStart: mock.tabDragStart,
 }));
 
@@ -82,6 +82,16 @@ describe('documents open as tabs', () => {
     expect(mock.openPath).toHaveBeenCalledTimes(3);
     expect(host.querySelectorAll('.tab-page:not(.inactive)')).toHaveLength(1);
     expect(host.querySelector('#document-scroll')?.closest('.tab-page')).toBe(page()); // only the visible tab has the shared element ids
+  });
+
+  it('reopens a clean tab into draft without replacing an active editor', async () => {
+    await openAll('/docs/b.md');
+    mock.openPendingReview.mockResolvedValueOnce({ ...doc('b', '추가'), reviewBase: '이전' });
+    await act(async () => { mock.open?.(['/docs/b.md']); });
+    expect(page().querySelector('.review-jump')).toBeTruthy();
+    expect(page().querySelector('[data-source]')?.getAttribute('data-source')).toBe('추가');
+    await act(async () => { mock.open?.(['/docs/b.md']); });
+    expect(mock.openPendingReview).toHaveBeenCalledTimes(1);
   });
 
   it('several files opened at once each get a tab', async () => {

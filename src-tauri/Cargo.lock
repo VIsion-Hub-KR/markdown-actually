@@ -1990,6 +1990,7 @@ name = "markdown-actually"
 version = "0.3.5"
 dependencies = [
  "base64 0.22.1",
+ "dirs",
  "dunce",
  "objc2",
  "objc2-app-kit",

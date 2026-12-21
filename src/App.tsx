@@ -20,7 +20,7 @@ const RECENT_PAGE_SIZE = 10;
 function storedWidth(key: string, fallback: number): number {
   try { const value = Number(localStorage.getItem(key)); return value ? clampPanel(value) : fallback; } catch { return fallback; }
 }
-const fileSeed = (document: NativeDocument): TabSeed => ({ session: { document, name: document.name, original: document.content, draft: document.content, kind: 'file' } });
+const fileSeed = (document: NativeDocument): TabSeed => ({ mode: document.reviewBase !== undefined ? 'edit' : 'read', session: { document, name: document.name, original: document.content, draft: document.content, kind: 'file' } });
 // What a tab will report once mounted; known at once so back-to-back opens never pick the same tab.
 const seedInfo = (seed: TabSeed | null): TabInfo => seed?.session ? { name: seed.session.name, path: seed.session.document?.path ?? null, dirty: seed.session.draft !== seed.session.original, empty: false } : emptyInfo;
 const newSeed = (): TabSeed => ({ session: { document: null, name: '제목 없는 문서.md', original: '', draft: '', kind: 'new' }, mode: 'edit' });
@@ -75,6 +75,7 @@ export default function App() {
     activate(id);
     const { path, name } = info(id);
     if (path && name) setRecentFiles(rememberRecentFile({ path, name }));
+    actions.current.get(id)?.checkReview();
   }
   function addTabs(seeds: TabSeed[], index = tabsRef.current.length) {
     if (!seeds.length) return;
@@ -253,7 +254,7 @@ export default function App() {
           }, { target: label }));
           keep(await native.onWindowEvent<string>('focus-path', path => {
             const tab = tabsRef.current.find(item => info(item.id).path === path);
-            if (tab) activate(tab.id);
+            if (tab) showOpen(tab.id);
           }));
           // A dragged tab: native code reports where the cursor is, when the tab leaves, lands here, or the drag ends.
           keep(await native.onWindowEvent<{ x: number; drag: string | null }>('tabs-incoming', payload => { void takeIncoming(payload.x, payload.drag); }));

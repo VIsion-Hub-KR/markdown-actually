@@ -26,7 +26,7 @@ impl FileError {
         }
     }
 
-    fn io(error: std::io::Error) -> Self {
+    pub(crate) fn io(error: std::io::Error) -> Self {
         Self::new("IO_ERROR", format!("파일을 처리하지 못했습니다: {error}"))
     }
 
@@ -41,6 +41,8 @@ pub struct NativeDocument {
     pub name: String,
     pub content: String,
     pub revision: String,
+    #[serde(default, rename = "reviewBase", skip_serializing_if = "Option::is_none")]
+    pub review_base: Option<String>,
 }
 
 #[derive(Clone)]
@@ -78,6 +80,7 @@ impl Snapshot {
                     .into_owned(),
                 content,
                 revision: revision(bytes),
+                review_base: None,
             },
             has_bom,
             crlf,
@@ -124,7 +127,7 @@ fn validate_extension(path: &Path) -> Result<(), FileError> {
     }
 }
 
-fn read_document_bytes(path: &Path) -> Result<Vec<u8>, FileError> {
+pub(crate) fn read_document_bytes(path: &Path) -> Result<Vec<u8>, FileError> {
     let meta = fs::metadata(path).map_err(FileError::io)?;
     if !meta.is_file() {
         return Err(FileError::new(
@@ -152,7 +155,8 @@ impl DocumentStore {
         validate_extension(&path)?;
         let bytes = read_document_bytes(&path)?;
         let snapshot = Snapshot::from_bytes(&path, &bytes)?;
-        let document = snapshot.document.clone();
+        let mut document = snapshot.document.clone();
+        document.review_base = crate::draft::pending(&path, &document.revision);
         self.snapshots.insert(path, snapshot);
         Ok(document)
     }

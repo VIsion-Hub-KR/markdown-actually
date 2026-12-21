@@ -9,6 +9,7 @@ export interface NativeDocument {
   name: string;
   content: string;
   revision: string;
+  reviewBase?: string;
 }
 
 export function isNative(): boolean {
@@ -29,9 +30,14 @@ export async function openPath(path: string): Promise<NativeDocument> {
   return invoke('open_path', { path });
 }
 
-export async function saveDocument(doc: NativeDocument, content: string): Promise<NativeDocument> {
+export function openPendingReview(path: string): Promise<NativeDocument | null> {
+  return invoke('open_pending_review', { path });
+}
+
+export async function saveDocument(doc: NativeDocument, content: string, reviewDone = false): Promise<NativeDocument> {
   requireNative();
-  return invoke('save_document', { path: doc.path, expectedRevision: doc.revision, content });
+  return invoke('save_document', { path: doc.path, expectedRevision: doc.revision, content,
+    ...(doc.reviewBase !== undefined && { reviewDone }) });
 }
 
 export async function trashDocument(doc: NativeDocument): Promise<void> {

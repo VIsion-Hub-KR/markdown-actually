@@ -16,6 +16,7 @@
   "dependencies": {
     "@milkdown/kit": "7.22.3",
     "@tauri-apps/api": "2.11.1",
+    "diff": "9.0.0",
     "katex": "0.19.0",
     "lucide-react": "1.59.0",
     "react": "19.3.1",

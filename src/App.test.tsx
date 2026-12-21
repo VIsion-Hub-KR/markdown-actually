@@ -41,7 +41,7 @@ vi.mock('./native', () => ({
   sharedUpdate: mock.sharedUpdate, sharedRequestEdit: mock.sharedRequestEdit, sharedYield: mock.sharedYield, sharedRelease: mock.sharedRelease, sharedCommit: mock.sharedCommit, sharedReplace: mock.sharedReplace, sharedDiscard: mock.sharedDiscard, sharedDetach: mock.sharedDetach, sharedCancelRequest: mock.sharedCancelRequest, cancelQuit: mock.cancelQuit,
   onSharedDocument: async (_view: string, callback: typeof mock.sharedListener, yieldCallback: typeof mock.yieldListener) => { mock.sharedListener = callback; mock.yieldListener = yieldCallback; return () => {}; },
   existingPaths: mock.existingPaths, onWindowFocus: async (callback: typeof mock.focusListener) => { mock.focusListener = callback; return () => {}; },
-  reportTabs: async () => {}, takeTabSeeds: async () => [], focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: async () => null, focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 let host: HTMLDivElement;
