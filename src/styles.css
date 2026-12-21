@@ -241,7 +241,7 @@ article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
 .panel-resizer:hover, .panel-resizer:focus-visible, .resizing-panel .panel-resizer { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 0; }
 .resizing-panel, .resizing-panel * { cursor: col-resize !important; user-select: none !important; }
 
-.review-jump {
+.proposal-start, .review-jump {
   background: rgba(75, 163, 255, .17);
   color: var(--text);
   border-color: rgba(75, 163, 255, .32);
@@ -249,5 +249,25 @@ article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
   white-space: nowrap;
 }
 @media (max-width: 800px) {
-  .toolbar-start:has(.review-jump) .button:not(.review-jump) span:not(.dirty-dot) { display: none; }
+  .toolbar-start:has(.review-jump, .proposal-start) .button:not(.review-jump) span:not(.dirty-dot) { display: none; }
+}
+
+.proposal-bar {
+  display: flex; align-items: center; gap: 12px; padding: 6px 18px;
+  font-size: 12px; color: var(--text); background: var(--heading-h3-background);
+  border-bottom: 1px solid var(--line); flex-wrap: wrap;
+}
+.proposal-bar.conflict { background: var(--error-bg); color: var(--error-text); }
+.proposal-bar .button { font-size: 12px; height: 29px; padding: 0 9px; white-space: nowrap; }
+.proposal-author { max-width: 18ch; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.proposal-detail { margin-right: auto; }
+.proposal-date, .proposal-detail { color: var(--secondary); }
+.proposal-dialog label { display: block; margin: 16px 0; font-size: 13px; }
+.proposal-dialog input { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--page); margin-top: 6px; }
+.proposal-dialog.preview { width: min(840px, 92vw); }
+.proposal-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 57vh; font: 14px/1.7 var(--document-font); }
+@media (max-width: 850px) {
+  .proposal-bar { gap: 6px; padding: 5px 10px; }
+  .proposal-date { display: none; }
+  .proposal-detail { font-size: 11px; }
 }

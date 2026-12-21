@@ -233,7 +233,7 @@ mod tests {
         let mut hub = SharedHub::default();
         let initial = hub.duplicate("main", "linked-1", data(), true).unwrap();
         hub.update("main", initial.epoch, "저장 중 입력".into()).unwrap();
-        let document = NativeDocument { path: "/문서.md".into(), name: "문서.md".into(), content: "미저장".into(), revision: "saved".into(), review_base: None };
+        let document = NativeDocument { path: "/문서.md".into(), name: "문서.md".into(), content: "미저장".into(), revision: "saved".into(), review_base: None, proposal: None };
         let state = hub.commit("main", document, "미저장").unwrap();
         assert_eq!(state.data.original, "미저장");
         assert_eq!(state.data.draft, "저장 중 입력");

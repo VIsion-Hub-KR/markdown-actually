@@ -18,7 +18,16 @@ fn slot(root: &Path, path: &Path) -> PathBuf {
     root.join(revision(path.as_os_str().as_encoded_bytes()))
 }
 
-fn root() -> Result<PathBuf, FileError> {
+#[cfg(test)]
+pub(crate) fn root() -> Result<PathBuf, FileError> {
+    thread_local! {
+        static DATA: tempfile::TempDir = tempfile::tempdir().unwrap();
+    }
+    Ok(DATA.with(|d| d.path().to_path_buf()))
+}
+
+#[cfg(not(test))]
+pub(crate) fn root() -> Result<PathBuf, FileError> {
     dirs::data_local_dir()
         .map(|d| d.join("com.visionhub.markdown").join("ai-review"))
         .ok_or_else(|| FileError::new("DRAFT_DIR", "드래프트 저장 위치를 찾지 못했습니다."))
@@ -46,7 +55,7 @@ fn store(file: &Path, review: &Review) -> Result<(), FileError> {
 }
 
 pub fn registered(path: &Path) -> bool {
-    root().is_ok_and(|dir| slot(&dir, path).is_file())
+    root().is_ok_and(|dir| slot(&dir, path).is_file()) || crate::proposal::ensure_no_proposal(path).is_err()
 }
 
 pub fn pending(path: &Path, hash: &str) -> Option<String> {
@@ -78,6 +87,7 @@ fn register(root: &Path, command: &str, args: &[PathBuf]) -> Result<(), FileErro
         _ => return Err(usage()),
     };
     let path = dunce::canonicalize(target).map_err(FileError::io)?;
+    crate::proposal::ensure_no_proposal(&path)?;
     let current = capture(&path)?;
     let hash = revision(current.as_bytes());
     let file = slot(root, &path);
@@ -122,6 +132,14 @@ pub fn agent_command() -> bool {
     let Some(command) = args.next().and_then(|v| v.into_string().ok()) else {
         return false;
     };
+    if matches!(command.as_str(), "--ai-read" | "--ai-propose") {
+        let paths = args.map(PathBuf::from).collect::<Vec<_>>();
+        if let Err(e) = crate::proposal::agent(&command, &paths) {
+            eprintln!("{} {}", e.code, e.message);
+            std::process::exit(1);
+        }
+        return true;
+    }
     if !matches!(
         command.as_str(),
         "--ai-before" | "--ai-after" | "--ai-draft"

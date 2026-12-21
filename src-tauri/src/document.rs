@@ -43,6 +43,8 @@ pub struct NativeDocument {
     pub revision: String,
     #[serde(default, rename = "reviewBase", skip_serializing_if = "Option::is_none")]
     pub review_base: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<crate::proposal::Info>,
 }
 
 #[derive(Clone)]
@@ -81,6 +83,7 @@ impl Snapshot {
                 content,
                 revision: revision(bytes),
                 review_base: None,
+                proposal: None,
             },
             has_bom,
             crlf,
@@ -157,11 +160,29 @@ impl DocumentStore {
         let snapshot = Snapshot::from_bytes(&path, &bytes)?;
         let mut document = snapshot.document.clone();
         document.review_base = crate::draft::pending(&path, &document.revision);
+        crate::proposal::overlay(&mut document)?;
         self.snapshots.insert(path, snapshot);
         Ok(document)
     }
 
     pub fn save(
+        &mut self,
+        path: &Path,
+        expected_revision: &str,
+        content: &str,
+    ) -> Result<NativeDocument, FileError> {
+        crate::proposal::ensure_no_proposal(path)?;
+        self.save_original(path, expected_revision, content)
+    }
+
+    pub(crate) fn original_text(&self, path: &Path, base: &str) -> Result<&str, FileError> {
+        self.snapshots.get(path)
+            .filter(|s| s.document.revision == base)
+            .map(|s| s.document.content.as_str())
+            .ok_or_else(FileError::conflict)
+    }
+
+    pub(crate) fn save_original(
         &mut self,
         path: &Path,
         expected_revision: &str,
@@ -186,12 +207,16 @@ impl DocumentStore {
             return Ok(snapshot.document);
         }
         let bytes = snapshot.encode(content);
+        if bytes.len() as u64 > MAX_DOCUMENT_BYTES {
+            return Err(FileError::new("FILE_TOO_LARGE", "32 MB 이하로 저장해 주세요."));
+        }
         atomic_replace(path, &bytes, Some(expected_revision))?;
         self.register_saved(path, &bytes)
     }
 
     #[cfg(target_os = "macos")]
     pub fn trash(&mut self, path: &Path, expected_revision: &str) -> Result<(), FileError> {
+        crate::proposal::ensure_no_proposal(path)?;
         use objc2_foundation::{NSFileManager, NSString, NSURL};
 
         let snapshot = self.snapshots.get(path).ok_or_else(|| {
@@ -246,6 +271,7 @@ impl DocumentStore {
             target = dunce::canonicalize(&target).map_err(FileError::io)?;
         }
         validate_extension(&target)?;
+        crate::proposal::ensure_no_proposal(&target)?;
         let bytes = source_path
             .and_then(|p| self.snapshots.get(p))
             .map(|s| s.encode(content))
