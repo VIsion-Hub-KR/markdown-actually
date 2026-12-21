@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Braces, Check, ClipboardCopy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
+import { Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
 import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalPanel';
 import { FindBar } from './components/FindBar';
 import { ImageViewer, type ViewerImage } from './components/ImageViewer';
 import { PanelResizer } from './components/PanelResizer';
 import { applyUserEdit, editorText, isMarkdownPath, resolveLocalLink, richEditLimitations } from './markdown/document';
+import { writePlainClipboard } from './notion/clipboard/native';
 import type { DocumentHeading } from './notion/editor/headingAnchors';
 import { EXAMPLE_MARKDOWN } from './fixtures/example';
 import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument } from './native';
@@ -33,6 +34,31 @@ function errorMessage(error: unknown): string {
 }
 function isConflict(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'CONFLICT';
+}
+
+function CopyPathButton({ path, onError }: { path: string; onError: (message: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copyPath() {
+    setCopied(false);
+    try {
+      await writePlainClipboard(path);
+      setCopied(true);
+    } catch (error) {
+      onError(`파일 경로를 복사하지 못했습니다. ${errorMessage(error)}`);
+    }
+  }
+
+  const label = copied ? '파일 경로 복사됨' : '파일 경로 복사';
+  return <button type="button" className={`icon-button status-copy${copied ? ' active' : ''}`}
+    title={label} aria-label={label} onClick={copyPath}>
+    {copied ? <Check size={14} /> : <Copy size={14} />}
+  </button>;
 }
 
 // What the window (App) shares with every tab: theme, zoom, recent files, the sidebar and where documents open.
@@ -666,7 +692,22 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
       {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
-    <footer className="status-bar"><span className="status-left"><span className="status-state">{session ? (dirty ? '저장하지 않은 변경 사항' : proposal ? '드래프트 저장됨' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span>{session?.document?.path && <nav className={`status-path${pathKeyHeld ? ' reveal-ready' : ''}`} aria-label="파일 위치" title={session.document.path} onMouseMove={event => { pathHovered.current = true; setPathKeyHeld(withRevealKey(event)); }} onMouseLeave={() => { pathHovered.current = false; setPathKeyHeld(false); }}>{pathCrumbs(session.document.path).map((crumb, index) => <span key={crumb.path} className="status-crumb">{index > 0 && <span className="status-crumb-separator" aria-hidden="true">›</span>}<span className={`status-crumb-name${crumb.file ? ' file' : ''}`} title={isNative() ? `${crumb.path}\n${revealKey}+클릭: ${revealLabel}에서 ${crumb.file ? '이 파일 보기' : '이 폴더 열기'}` : crumb.path} onClick={event => { if (isNative() && withRevealKey(event)) { event.preventDefault(); void native.revealPath(crumb.path).catch(showError); } }}>{crumb.label}</span></span>)}</nav>}</span><span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span></footer>
+    <footer className="status-bar">
+      <span className="status-left">
+        <span className="status-state">{session ? (dirty ? '저장하지 않은 변경 사항' : proposal ? '드래프트 저장됨' : session.document ? '모든 변경 사항 저장됨' : session.kind === 'example' ? '예시 문서 · 저장하면 새 파일이 됩니다' : session.kind === 'file' ? '브라우저 미리보기 · 저장할 수 없음' : '새 문서 · 아직 저장하지 않음') : '마크다운'}</span>
+        {session?.document?.path && <>
+          <nav className={`status-path${pathKeyHeld ? ' reveal-ready' : ''}`} aria-label="파일 위치" title={session.document.path} onMouseMove={event => { pathHovered.current = true; setPathKeyHeld(withRevealKey(event)); }} onMouseLeave={() => { pathHovered.current = false; setPathKeyHeld(false); }}>
+            {pathCrumbs(session.document.path).map((crumb, index) =>
+              <span key={crumb.path} className="status-crumb">
+                {index > 0 && <span className="status-crumb-separator" aria-hidden="true">›</span>}
+                <span className={`status-crumb-name${crumb.file ? ' file' : ''}`} title={isNative() ? `${crumb.path}\n${revealKey}+클릭: ${revealLabel}에서 ${crumb.file ? '이 파일 보기' : '이 폴더 열기'}` : crumb.path} onClick={event => { if (isNative() && withRevealKey(event)) { event.preventDefault(); void native.revealPath(crumb.path).catch(showError); } }}>{crumb.label}</span>
+              </span>)}
+          </nav>
+          <CopyPathButton key={session.document.path} path={session.document.path} onError={showError} />
+        </>}
+      </span>
+      <span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span>
+    </footer>
     </div>
 
     {prompt && session?.document && <ProposalDialog action={prompt} document={session.document} onCancel={() => setPrompt(null)} onConfirm={(action, author) => void decide(action, author)} />}
