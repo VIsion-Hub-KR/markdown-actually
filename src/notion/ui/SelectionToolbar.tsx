@@ -66,7 +66,7 @@ function TurnMenu({ bridge, position, current, onPick }: { bridge: NotionBridge;
   </div>;
 }
 
-export function SelectionToolbar({ bridge, actions }: { bridge: NotionBridge; actions: ToolbarActions }) {
+export function SelectionToolbar({ bridge, actions, hideCodeShortcut }: { bridge: NotionBridge; actions: ToolbarActions; hideCodeShortcut?: boolean }) {
   const [shown, setShown] = useState<{ info: ToolbarInfo; at: Point } | null>(null);
   const [menu, setMenu] = useState<'turn' | 'color' | null>(null);
   const shownRef = useRef(shown);
@@ -203,7 +203,7 @@ export function SelectionToolbar({ bridge, actions }: { bridge: NotionBridge; ac
           onMouseDown={keepFocus} onClick={event => { if (!info.multiBlock) { tips.hide(); actions.openLink(boxOf(event.currentTarget)); } }} {...tips.bind('링크 추가', '⌘K')}
         ><Link /></button>
         {format('strike', '취소선', '⌘⇧X or ⌘⇧S', <Strikethrough />)}
-        {format('code', '코드로 표시', '⌘E', <Code />)}
+        {format('code', '코드로 표시', hideCodeShortcut ? '' : '⌘E', <Code />)}
         <button
           type="button" className="nb-toolbar-btn" aria-label="방정식으로 표시" aria-disabled={info.multiBlock || undefined}
           onMouseDown={keepFocus} onClick={() => { if (!info.multiBlock) { tips.hide(); actions.insertEquation(); } }} {...tips.bind('방정식으로 표시', '⌘⇧E')}

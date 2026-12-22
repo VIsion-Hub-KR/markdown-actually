@@ -77,6 +77,7 @@ export type TabActions = {
   close: (quitting?: boolean) => Promise<boolean>; install: (seed: TabSeed) => void; pickBrowserFile: () => void;
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
   checkReview: () => void;
+  hasApprovalShortcut: () => boolean;
   seed: () => Promise<TabSeed | null>;
 };
 type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
@@ -98,6 +99,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const [busy, setBusy] = useState(false);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const proposal = session?.document?.proposal;
+  const approvalDisabled = !!proposal?.conflict || proposal?.status === 'returned';
+  const approvalShortcut = !!proposal && !approvalDisabled && mode !== 'read' && !isWindows();
+  const editLabel = mode === 'read' ? '문서 편집' : proposal ? '승인하고 원본에 반영' : '저장하고 읽기로 돌아가기';
   const [guardOpen, setGuardOpen] = useState(false);
   const [conflictPath, setConflictPath] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -544,13 +548,14 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const toggleSidebar = shell.toggleSidebar;
   actionRef.current = {
     find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
+    hasApprovalShortcut: () => approvalShortcut && !viewer && !settingsOpen && !shared.current,
     pickBrowserFile: () => input.current?.click(),
     notify: message => setNotice({ kind: 'info', message }), showError,
     composing: () => compositionActive.current, blocked: () => !!prompt || busyRef.current || !!guardResolver.current || !!conflictPath,
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
-    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
+    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
     return () => register(tabId, null);
   }, [tabId, register]);
   useEffect(() => { onInfo(tabId, { name: session?.name ?? null, path: session?.document?.path ?? null, dirty, empty: session === null }); }, [tabId, onInfo, session?.name, session?.document?.path, dirty, session === null]);
@@ -660,7 +665,12 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         {session && <button className="icon-button" aria-label="새로고침" title={shortcutText('새로고침 (⌘R)')} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} title="목차" aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}
         {session?.document && isNative() && !isWindows() && <button className="icon-button" aria-label="휴지통으로 이동" title={trashUnavailable ?? '휴지통으로 이동'} disabled={busy || !!trashUnavailable} onClick={() => void trash()}><Trash2 size={18} /></button>}
-        {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={mode === 'read' ? '문서 편집' : proposal ? '승인하고 원본에 반영' : '저장하고 읽기로 돌아가기'} title={shortcutText(`${mode === 'read' ? '문서 편집' : proposal ? '승인하고 원본에 반영' : '저장하고 읽기로 돌아가기'} (⌘↵)`)} aria-keyshortcuts={ariaShortcut('Meta+Enter')} aria-pressed={mode !== 'read'} disabled={busy || !!proposal?.conflict || proposal?.status === 'returned'} onClick={() => void toggleEditing()}>{mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : proposal ? '승인' : '완료'}</span></button>}
+        {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={editLabel}
+          title={shortcutText(`${editLabel} (${approvalShortcut ? '⌘E, ⌘↵' : '⌘↵'})`)}
+          aria-keyshortcuts={approvalShortcut ? 'Meta+E Meta+Enter' : ariaShortcut('Meta+Enter')}
+          aria-pressed={mode !== 'read'} disabled={busy || approvalDisabled} onClick={() => void toggleEditing()}>
+          {mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : proposal ? '승인' : '완료'}</span>
+        </button>}
         <button className="icon-button theme-toggle" aria-label={dark ? '밝은 모드로 전환' : '다크모드 켜기'} title={dark ? '밝은 모드로 전환' : '다크모드 켜기'} aria-pressed={dark} onClick={shell.toggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <div className="settings-anchor">
           <button className="icon-button" aria-label="더 보기" title="더 보기" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)}><MoreHorizontal size={21} /></button>
@@ -686,7 +696,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {sidebarOpen && <PanelResizer side="left" width={shell.panelWidths.sidebar} label="최근 파일 칸 너비" onResize={(width, done) => shell.resizePanel('sidebar', width, done)} onReset={() => shell.resizePanel('sidebar', null, true)} />}
       <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
         {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
-        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
+        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
       </main>
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}

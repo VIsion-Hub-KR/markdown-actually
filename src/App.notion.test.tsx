@@ -389,6 +389,60 @@ describe('original-preserving proposals', () => {
     expect(host.textContent).toContain('다시 검토 요청');
     expect(mock.saveDocument).not.toHaveBeenCalled();
   });
+  const press = async (target: EventTarget, init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    await act(async () => { target.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  const commandE = { key: 'e', code: 'KeyE', metaKey: true };
+
+  it.each(['private', 'requested'])('opens %s approval with ⌘E and applies once on plain Enter', async status => {
+    const draft = { ...proposal, proposal: { ...info, status } };
+    mock.openPath.mockResolvedValueOnce(draft);
+    await act(async () => { root.render(<App />); });
+    expect(host.querySelector('.edit-toggle')?.getAttribute('aria-keyshortcuts')).toContain('Meta+E');
+    expect(await press(doc(), { ...commandE, key: 'ㄷ' })).toBe(true);
+    const confirm = host.querySelector<HTMLButtonElement>('.proposal-dialog.approve button[type="submit"]')!;
+    expect(document.activeElement).toBe(confirm);
+    expect(confirm.textContent).toBe('승인하고 원본에 반영');
+    for (const extra of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }, { shiftKey: true }, { metaKey: true }]) {
+      await press(confirm, { key: 'Enter', ...extra });
+    }
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+    mock.changeProposal.mockResolvedValueOnce({ ...base, content: draft.content });
+    await press(confirm, { key: 'Enter' });
+    expect(mock.changeProposal).toHaveBeenCalledExactlyOnceWith(draft, 'approve', draft.content, '');
+    expect(host.querySelector('.proposal-bar')).toBeNull();
+  });
+
+  it('ignores repeat and composition, supports Escape and keeps other confirmations on cancel', async () => {
+    mock.openPath.mockResolvedValueOnce(proposal);
+    await act(async () => { root.render(<App />); });
+    await press(doc(), { ...commandE, repeat: true });
+    await press(doc(), { ...commandE, isComposing: true });
+    await press(doc(), { ...commandE, shiftKey: true });
+    expect(host.querySelector('.proposal-dialog')).toBeNull();
+    await press(doc(), commandE);
+    expect(host.querySelector('.proposal-dialog.approve')).toBeTruthy();
+    await press(document.activeElement!, { key: 'Escape' });
+    expect(host.querySelector('.proposal-dialog')).toBeNull();
+    await click('드래프트 삭제');
+    expect(document.activeElement?.textContent).toBe('취소');
+    await press(document.activeElement!, commandE);
+    expect(host.querySelector('.proposal-dialog.discard')).toBeTruthy();
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+  });
+
+  it.each([base, { ...proposal, proposal: { ...info, status: 'returned' } }, { ...proposal, proposal: { ...info, conflict: true } }])(
+    'leaves ⌘E available to the editor without an approvable draft (%#)', async file => {
+      mock.openPath.mockResolvedValueOnce(file);
+      await act(async () => { root.render(<App />); });
+      if (file === base) await menu('toggle-edit');
+      expect(await press(window, commandE)).toBe(false);
+      expect(host.querySelector('.proposal-dialog')).toBeNull();
+      expect(mock.changeProposal).not.toHaveBeenCalled();
+    },
+  );
   it('requires explicit confirmation to approve and retains review after cancel', async () => {
     mock.openPath.mockResolvedValueOnce({ ...proposal, proposal: { ...info, ai: true, author: 'AI' } });
     await act(async () => { root.render(<App />); });

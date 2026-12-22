@@ -297,6 +297,13 @@ export default function App() {
       if (commandFind) { own(); if (!event.repeat && !composing) tab?.find(); return; }
       const commandSidebar = event.code === 'Backslash' && command && !event.shiftKey;
       if (commandSidebar) { own(); if (!event.repeat && !composing) h.toggleSidebar(); return; }
+      // In a reviewable draft only, ⌘E takes precedence over the editor's inline code mark.
+      if (event.metaKey && command && !event.shiftKey && (event.code === 'KeyE' || (!event.code && event.key.toLowerCase() === 'e'))
+        && !event.defaultPrevented && !(event.target instanceof HTMLInputElement) && tab?.hasApprovalShortcut()) {
+        own();
+        if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) void tab.toggleEditing();
+        return;
+      }
       const commandEnter = event.key === 'Enter' && command && !event.shiftKey;
       const commandReload = event.key.toLowerCase() === 'r' && command && !event.shiftKey;
       if (commandEnter || commandReload) {
