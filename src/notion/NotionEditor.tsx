@@ -14,6 +14,7 @@ import './styles/editor.css';
 type Props = {
   source: string;
   reviewBase?: string;
+  hideCodeShortcut?: boolean;
   onChange: (source: string) => void;
   onError: (message: string) => void;
   onSnapshotReady?: (read: (() => string | null) | null) => void;
@@ -43,7 +44,7 @@ function imageResolver(documentPath: string | undefined) {
 }
 
 /** Notion-style block editor with the props of components/VisualEditor; `editable={false}` is the reading view. */
-export function NotionEditor({ source, reviewBase, onChange, onError, onSnapshotReady, editable = true, theme = 'light', documentPath, onHeadings, onReady, onLink, title, onCopyPageReady }: Props) {
+export function NotionEditor({ source, reviewBase, hideCodeShortcut, onChange, onError, onSnapshotReady, editable = true, theme = 'light', documentPath, onHeadings, onReady, onLink, title, onCopyPageReady }: Props) {
   const docRef = useRef<HTMLDivElement>(null);
   const editor = useRef<NotionEditorInstance | null>(null);
   const onChangeRef = useRef(onChange);
@@ -176,7 +177,7 @@ export function NotionEditor({ source, reviewBase, onChange, onError, onSnapshot
   >
     {title !== undefined && <h1 className="nb-page-title">{title}</h1>}
     <div ref={docRef} className="nb-doc" />
-    <div className="nb-overlay"><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} /></div>
+    <div className="nb-overlay"><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} hideCodeShortcut={hideCodeShortcut} /></div>
     {toast && <div key={toast.id} className="nb-toast" role="status" aria-live="assertive">{toast.text}</div>}
   </div>;
 }

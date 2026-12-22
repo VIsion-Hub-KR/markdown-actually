@@ -28,8 +28,14 @@ export function ProposalDialog({ action, document, onCancel, onConfirm }: {
         placeholder="이름 또는 팀에서 쓰는 별명" onChange={e => setAuthor(e.target.value)} /></label>}
       {action === 'preview' && <pre>{document.proposal?.preservedOriginal ?? document.reviewBase}</pre>}
       <div className="dialog-actions">
-        <button className="button" type="button" onClick={onCancel} autoFocus={action !== 'start'}>{action === 'preview' ? '닫기' : '취소'}</button>
-        {action !== 'preview' && <button type="submit" className="button primary" disabled={action === 'start' && !author.trim()}>{label}</button>}
+        <button className="button" type="button" onClick={onCancel} autoFocus={action !== 'start' && action !== 'approve'}>{action === 'preview' ? '닫기' : '취소'}</button>
+        {action !== 'preview' && <button type="submit" className="button primary" disabled={action === 'start' && !author.trim()}
+          autoFocus={action === 'approve'} onKeyDown={e => {
+            if (action !== 'approve' || e.key !== 'Enter') return;
+            e.preventDefault();
+            if (e.repeat || e.nativeEvent.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+            e.currentTarget.click();
+          }}>{label}</button>}
       </div>
     </form>
   </div>;
