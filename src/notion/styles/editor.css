@@ -65,6 +65,22 @@
 /* 문단 자식: 블록 x 30, 글자 38 (REA §5-1, 검수2 S03) */
 .nb-children { margin: 0; padding: 0 0 0 24px; }
 
+/* 하위 묶음의 여백에만 선을 그린다. 왼쪽 2px + 상위 표식의 중심까지의 거리. */
+:is(.nb-paragraph, .nb-bulleted, .nb-numbered, .nb-todo, .nb-toggle, .nb-heading[data-toggle='true']) ~ .nb-children {
+  position: relative;
+}
+:is(.nb-paragraph, .nb-bulleted, .nb-numbered, .nb-todo, .nb-toggle, .nb-heading[data-toggle='true']) ~ .nb-children::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 6px;
+  width: 1px;
+  background: var(--nb-text);
+  opacity: 0.18;
+  pointer-events: none;
+}
+:is(.nb-numbered, .nb-heading[data-toggle='true']) ~ .nb-children::before { left: 14px; }
+.nb-content.nb-todo ~ .nb-children::before { left: 10px; }
+
 /* 블록 배경(_bg): 글 상자·자식 영역만, 좌우 6 안쪽, 모서리 6 (REA §6-3, 부록6D D12) */
 .nb-block[data-color$='_bg']::before {
   content: '';
