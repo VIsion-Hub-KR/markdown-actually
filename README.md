@@ -6,8 +6,8 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.21.(월) 오후 2:12"
-version: "0.3.7"
+updated: "2026.12.22.(화) 오후 12:17"
+version: "0.3.9"
 ---
 
 <callout>
@@ -24,8 +24,8 @@ version: "0.3.7"
 **3줄 요약**
 
 - 마크다움은 Mac·Windows용 Markdown 편집기입니다.
-- 0.3.7은 승인 전까지 원본과 수정안을 따로 보관합니다.
-- 드래프트를 직접 시작하거나 AI 도구를 연동하세요.
+- 0.3.9에서는 세로선으로 하위 목록의 범위를 확인합니다.
+- 0.3.8부터 파일명 옆 버튼으로 전체 경로를 복사합니다.
 </callout>
 
 ## 마크다움 소개
@@ -108,6 +108,28 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - 창에 메뉴 막대가 없습니다. 메뉴 기능은 같은 단축키로 씁니다.
 - 새로고침(F5)과 인쇄(Ctrl+P)는 꺼져 있습니다. 브라우저 기능이라 편집 중인 내용이 사라질 수 있기 때문입니다.
 - Notion으로 복사할 때 클립보드에 쓰는 형식이 Chrome과 같은 것을 확인했습니다. Windows용 Notion 앱에 직접 붙여 넣는 것은 아직 확인하지 않았습니다.
+
+## 0.3.9에서 바뀐 점
+
+목록이 길어지면 왼쪽의 회색 세로선을 따라가세요. 선은 상위 항목의 글머리표나 번호 아래에서 시작해 마지막 하위 항목에서 끝납니다.
+
+한 단계 더 들여쓰면 선이 하나 더 생깁니다. 토글을 접으면 그 안의 선도 함께 사라집니다. 읽기와 편집 화면에만 표시되므로 원문과 들여쓰기 너비는 그대로 유지됩니다.
+
+![밝은 읽기 화면과 어두운 편집 화면에서 하위 목록의 단계를 구분하는 세로선](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-62/guides.png)
+
+[Mac용 0.3.9](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.9) · [Windows용 0.3.9](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.9-windows)
+
+## 0.3.8에서 바뀐 점
+
+창 아래의 파일명 오른쪽에서 **파일 경로 복사** 버튼을 누르세요. 화면에 경로 앞부분이 보이지 않아도 파일명과 확장자를 포함한 전체 경로가 복사됩니다.
+
+![상태 막대에서 파일명 오른쪽에 있는 경로 복사 버튼](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-58/before.png)
+
+복사에 성공하면 버튼에 체크 표시가 1.5초 동안 나타납니다. 아직 저장하지 않은 새 문서에는 이 버튼이 없습니다.
+
+![경로를 복사한 뒤 버튼에 나타나는 체크 표시](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-58/after.png)
+
+[Mac용 0.3.8](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.8) · [Windows용 0.3.8](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.8-windows)
 
 ## 0.3.7에서 바뀐 점
 
@@ -196,6 +218,8 @@ AI가 기존 문서를 수정하고 등록하면 **드래프트**가 열립니�
 - **이미지 캡션**(0.3.1·0.3.2): 캡션은 이미지 아래 가운데에 `- 캡션 -` 모양으로 표시합니다.
 - **이미지 테두리**(0.3.2): 모든 이미지에 0.5px 검은 테두리를 그립니다.
 - **파일 위치**(0.3.3): 아래쪽 상태 막대에 문서 경로를 보여 줍니다. ⌘+클릭(Windows는 Ctrl+클릭)하면 그 폴더를 Finder(파일 탐색기)로 엽니다.
+- **파일 경로 복사**(0.3.8) — 저장한 문서의 파일명 옆 버튼을 누르면 전체 경로가 복사됩니다.
+- **목록 계층선**(0.3.9) — 하위 목록 왼쪽에 단계마다 1px 세로선을 표시합니다.
 - **휴지통**(Mac 0.3.4) — 읽기 화면에서 현재 파일을 macOS 휴지통으로 보냅니다.
 - **탭**(0.3.0): 문서마다 탭이 생깁니다. 탭을 끌어 순서를 바꾸고, 창 밖으로 빼서 새 창을 만들고, 다른 창 탭 줄에 넣어 합칩니다. 자세한 단축키는 위 "0.3.0에서 바뀐 점"을 봅니다.
 - **위쪽 막대**: 새로 만들기(새 탭, ⌘T), 열기(⌘O), 저장하기(⌘S), 찾기(⌘F), 페이지 전체 복사, 같은 문서 새 창, 새로고침(⌘R), 목차, 밝은·어두운 화면 전환이 있습니다. 저장하지 않은 변경이 있으면 저장하기 버튼에 주황 점이 붙습니다.
@@ -306,6 +330,20 @@ npx tauri build
 [MIT](LICENSE). `vendor/tao/`는 오픈소스 `tao` 0.35.3을 고친 사본이며 원래 라이선스(Apache-2.0)를 따릅니다. 고친 내용은 `vendor/tao/README.PATCH.md`에 있습니다.
 
 ## 작업로그
+
+<toggle>
+**v0.3.9 · 2026.12.22.(화) · 하위 목록의 계층별 세로선**
+
+- 밝은 화면과 어두운 화면에서 세로선을 읽는 방법을 예시로 설명했습니다.
+- Mac과 Windows용 0.3.9 배포 페이지를 연결했습니다.
+</toggle>
+
+<toggle>
+**v0.3.8 · 2026.12.21.(월) · 하단 파일 경로 복사 버튼**
+
+- 전체 경로를 복사하는 방법과 완료 표시를 설명했습니다.
+- Mac과 Windows용 0.3.8 배포 페이지를 연결했습니다.
+</toggle>
 
 <toggle>
 **v0.3.7 · 2026.12.21.(월) · 원본을 유지하는 드래프트와 공유 검토**
