@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import type { NotionBridge } from '../editor/bridge';
 import { shortcutText } from '../../platform';
@@ -85,3 +85,11 @@ export function useOutsidePress(ref: RefObject<HTMLElement | null>, onPress: () 
 
 /** Keep the editor's focus and text selection when a menu button is pressed. */
 export const keepFocus = (event: ReactMouseEvent) => event.preventDefault();
+
+/** True while a draft is under review: the app then uses ⌘D to move between changes, and 복제 is ⌘⇧D. */
+export const ReviewContext = createContext(false);
+/** A menu row's shortcut as it works right now, written for this platform. */
+export function MenuHint({ keys }: { keys: string }) {
+  const review = useContext(ReviewContext);
+  return <span className="nb-menu-hint">{shortcutText(review && keys === '⌘D' ? '⌘⇧D' : keys)}</span>;
+}

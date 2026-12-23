@@ -43,5 +43,6 @@ describe('⌘D duplicate (K-4~K-7, BM06)', () => {
   });
   it('keymap: Mod-d is bound', () => {
     expect(md(press(stateOf('가‸'), 'Mod-d'))).toBe('가\n\n가');
+    expect(md(press(stateOf('가‸'), 'Mod-Shift-d'))).toBe('가\n\n가');
   });
 });
