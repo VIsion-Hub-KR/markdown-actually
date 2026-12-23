@@ -88,7 +88,7 @@ describe('documents open as tabs', () => {
     await openAll('/docs/b.md');
     mock.openPendingReview.mockResolvedValueOnce({ ...doc('b', '추가'), reviewBase: '이전' });
     await act(async () => { mock.open?.(['/docs/b.md']); });
-    expect(page().querySelector('.review-jump')).toBeTruthy();
+    expect(page().querySelector('.review-nav')).toBeTruthy();
     expect(page().querySelector('[data-source]')?.getAttribute('data-source')).toBe('추가');
     await act(async () => { mock.open?.(['/docs/b.md']); });
     expect(mock.openPendingReview).toHaveBeenCalledTimes(1);

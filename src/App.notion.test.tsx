@@ -313,14 +313,14 @@ describe('AI draft review', () => {
     expect(highlighted).toContain('금');
     expect(highlighted).toContain('추가한 문장');
     expect(highlighted).not.toContain('일정');
-    expect(host.querySelector('.review-jump')).toBeTruthy();
+    expect(host.querySelector('.review-nav')).toBeTruthy();
     expect(dirty()).toBe(false);
     mock.saveDocument.mockResolvedValueOnce({ ...file, content: review.content });
     await menu('toggle-edit');
     expect(mock.saveDocument).toHaveBeenCalledWith(review, review.content, true);
     expect(doc().getAttribute('contenteditable')).toBe('false');
     expect(doc().querySelector('.ai-change')).toBeNull();
-    expect(host.querySelector('.review-jump')).toBeNull();
+    expect(host.querySelector('.review-nav')).toBeNull();
     await menu('toggle-edit');
     expect(doc().querySelector('.ai-change')).toBeNull();
   });
@@ -373,9 +373,11 @@ describe('next changed screen in a draft', () => {
     await act(async () => { root.render(<App />); });
     layout();
   };
-  const button = () => host.querySelector<HTMLButtonElement>('.review-jump')!;
+  const nav = () => host.querySelector<HTMLElement>('.review-nav')!;
+  const up = () => nav().querySelectorAll('button')[0], button = () => nav().querySelectorAll('button')[1];
+  const at = () => [scroll.scrollTop, nav().querySelector('.review-stop')!.textContent!];
   const press = async (init: KeyboardEventInit = {}) => {
-    const event = new KeyboardEvent('keydown', { key: 'ㅓ', code: 'KeyJ', metaKey: true, bubbles: true, cancelable: true, ...init });
+    const event = new KeyboardEvent('keydown', { key: 'ㄹ', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true, ...init });
     await act(async () => { doc().dispatchEvent(event); });
     return event.defaultPrevented;
   };
@@ -385,29 +387,51 @@ describe('next changed screen in a draft', () => {
     const before = Array.from({ length: 40 }, (_, i) => line(i));
     const changed = [1, 2, 12, 13, 14, 30];
     await open(before, before.map((text, i) => changed.includes(i) ? `${text} 새로` : text));
-    expect(button().textContent).toContain('다음 수정');
-    const visited: [number, string][] = [];
+    expect(nav().textContent).toContain('수정');
+    const visited: unknown[] = [];
     for (let i = 0; i < 3; i++) {
       await act(async () => { button().click(); });
-      visited.push([scroll.scrollTop, button().querySelector('.review-stop')!.textContent!]);
+      visited.push(at());
     }
     // 1 and 2 were on screen from the start; 12–14 are one stop; then 30; then back to 1.
     expect(visited).toEqual([[1110, '2/3'], [2910, '3/3'], [10, '1/3']]);
+    // Up visits the same screens in reverse, wrapping from the first to the last.
+    visited.length = 0;
+    for (let i = 0; i < 4; i++) { await act(async () => { up().click(); }); visited.push(at()); }
+    expect(visited).toEqual([[2910, '3/3'], [1110, '2/3'], [10, '1/3'], [2910, '3/3']]);
+    // From between two stops, up goes to the one above and down to the one below.
+    scroll.scrollTop = 2000; await act(async () => { up().click(); });
+    expect(at()).toEqual([1110, '2/3']);
+    scroll.scrollTop = 2000; await act(async () => { button().click(); });
+    expect(at()).toEqual([2910, '3/3']);
     expect(dirty()).toBe(false);
   });
 
-  it('⌘J does the same with a Korean layout, ignores repeats and composition, and is left alone outside a draft', async () => {
+  it('⌘F goes down and ⌘D up with a Korean layout, without finding or duplicating; outside a draft both keep their meaning', async () => {
     const before = Array.from({ length: 20 }, (_, i) => line(i));
     await open(before, before.map((text, i) => i === 12 ? `${text} 새로` : text));
     await press({ repeat: true }); await press({ isComposing: true });
     expect(scroll.scrollTop).toBe(0);
     expect(await press()).toBe(true);
     expect(scroll.scrollTop).toBe(1110);
+    const text = doc().textContent;
+    scroll.scrollTop = 1400;
+    expect(await press({ key: 'ㅇ', code: 'KeyD' })).toBe(true);
+    expect(scroll.scrollTop).toBe(1110);
+    expect(host.querySelector('.find-bar')).toBeNull();
+    expect(host.querySelector('[aria-label="찾기"]')!.getAttribute('data-tip-keys')).toBe('⌘⇧F');
+    expect(await press({ key: 'f', shiftKey: true })).toBe(true);
+    expect(host.querySelector('.find-bar')).toBeTruthy();
+    expect(doc().textContent).toBe(text);
     vi.restoreAllMocks();
     mock.saveDocument.mockResolvedValueOnce(file);
     await menu('toggle-edit');
-    expect(button()).toBeNull();
-    expect(await press()).toBe(false);
+    expect(nav()).toBeNull();
+    await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="검색 닫기"]')!.click(); });
+    expect(host.querySelector('.find-bar')).toBeNull();
+    expect(await press({ key: 'f' })).toBe(true);
+    expect(host.querySelector('.find-bar')).toBeTruthy();
+    expect(host.querySelector('[aria-label="찾기"]')!.getAttribute('data-tip-keys')).toBe('⌘F');
   });
 
   it('opens a closed toggle that hides a change, without marking the document as edited', async () => {
@@ -419,7 +443,21 @@ describe('next changed screen in a draft', () => {
     await wait(200);
     expect(doc().querySelectorAll('.nb-content[data-open="false"]')).toHaveLength(0);
     expect(scroll.scrollTop).toBeGreaterThan(0);
-    expect(button().querySelector('.review-stop')!.textContent).toBe('1/1');
+    expect(nav().querySelector('.review-stop')!.textContent).toBe('1/1');
+    expect(dirty()).toBe(false);
+  });
+
+  it('going up opens a closed toggle too and lands on its last changed screen', async () => {
+    const lines = Array.from({ length: 12 }, (_, i) => line(i));
+    const toggle = (mark: string) => `<toggle>\n바깥\n\n${lines.map((text, i) => i === 0 || i === 11 ? `안 ${text}${mark}` : `안 ${text}`).join('\n\n')}\n</toggle>`;
+    await open([...lines, toggle(''), ...lines], [...lines, toggle(' 새로'), ...lines]);
+    scroll.scrollTop = scroll.scrollHeight - HEIGHT;
+    await act(async () => { up().click(); });
+    await wait(200);
+    expect(doc().querySelectorAll('.nb-content[data-open="false"]')).toHaveLength(0);
+    expect(at()[1]).toBe('2/2');
+    await act(async () => { up().click(); });
+    expect(at()[1]).toBe('1/2');
     expect(dirty()).toBe(false);
   });
 

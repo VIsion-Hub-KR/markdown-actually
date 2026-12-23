@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
 import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalPanel';
 import { FindBar } from './components/FindBar';
 import { hoverTip } from './components/HoverTip';
@@ -11,7 +11,7 @@ import type { DocumentHeading } from './notion/editor/headingAnchors';
 import { EXAMPLE_MARKDOWN } from './fixtures/example';
 import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument } from './native';
 import * as native from './native';
-import { showNextReviewStop, type ReviewStop } from './reviewNav';
+import { showReviewStop, type ReviewStop } from './reviewNav';
 import type { SharedSnapshot } from './shared';
 import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
 import type { TabInfo, TabSeed } from './tabs';
@@ -80,7 +80,7 @@ export type TabActions = {
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
   checkReview: () => void;
   hasApprovalShortcut: () => boolean;
-  hasReview: () => boolean; nextReview: () => void;
+  hasReview: () => boolean; moveReview: (direction: 1 | -1) => void;
   seed: () => Promise<TabSeed | null>;
 };
 type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
@@ -140,9 +140,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const reviewing = mode === 'edit' && session?.document?.reviewBase !== undefined;
   const [reviewStop, setReviewStop] = useState<ReviewStop | null>(null);
   useEffect(() => { setReviewStop(null); }, [session?.key, reviewing]);
-  const nextReview = () => {
+  const moveReview = (direction: 1 | -1) => {
     if (!reviewing || !scrollRef.current) return;
-    const stop = showNextReviewStop(scrollRef.current);
+    const stop = showReviewStop(scrollRef.current, direction);
     setReviewStop(stop);
     if (!stop) setNotice({ kind: 'info', message: '표시할 수정이 없습니다. 글자를 지우기만 한 곳과 서식만 바꾼 곳은 표시하지 않습니다.' });
   };
@@ -552,14 +552,14 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   actionRef.current = {
     find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
     hasApprovalShortcut: () => approvalShortcut && !viewer && !settingsOpen && !shared.current,
-    hasReview: () => reviewing && !viewer, nextReview,
+    hasReview: () => reviewing && !viewer, moveReview,
     pickBrowserFile: () => input.current?.click(),
     notify: message => setNotice({ kind: 'info', message }), showError,
     composing: () => compositionActive.current, blocked: () => !!prompt || busyRef.current || !!guardResolver.current || !!conflictPath,
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
-    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), nextReview: call('nextReview'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
+    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), moveReview: call('moveReview'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
     return () => register(tabId, null);
   }, [tabId, register]);
   useEffect(() => { onInfo(tabId, { name: session?.name ?? null, path: session?.document?.path ?? null, dirty, empty: session === null }); }, [tabId, onInfo, session?.name, session?.document?.path, dirty, session === null]);
@@ -659,12 +659,15 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         {session && <button className="button quiet save-button" {...hoverTip('저장하기', '⌘S', busy)} onClick={() => void save()} disabled={busy}><Save size={17} /><span>저장하기</span>{dirty && <span className="dirty-dot" aria-label="저장하지 않은 변경 사항" />}</button>}
         {session?.document && isNative() && session.document.reviewBase === undefined && (mode === 'read' || !dirty) &&
           <button className="button proposal-start" disabled={busy || dirty || !!sharedInfo} {...hoverTip(sharedInfo ? '같은 문서의 다른 창을 닫고 시작하세요.' : '원본을 유지한 채 수정하기', '', busy || dirty || !!sharedInfo)} onClick={() => setPrompt('start')}>드래프트 시작</button>}
-        {reviewing && <button className="button review-jump" onClick={nextReview} aria-keyshortcuts={ariaShortcut('Meta+J')} {...hoverTip('다음 수정 화면으로 이동', '⌘J')}>
-          다음 수정 {reviewStop ? <span className="review-stop" role="status">{reviewStop.index}/{reviewStop.total}</span> : '↓'}</button>}
+        {reviewing && <div className="review-nav" role="group" aria-label="수정한 화면 이동">
+          <span>수정 {reviewStop && <span className="review-stop" role="status">{reviewStop.index}/{reviewStop.total}</span>}</span>
+          <button aria-label="이전 수정 화면으로 이동" onClick={() => moveReview(-1)} aria-keyshortcuts={ariaShortcut('Meta+D')} {...hoverTip('이전 수정 화면으로 이동', '⌘D')}><ArrowUp size={15} /></button>
+          <button aria-label="다음 수정 화면으로 이동" onClick={() => moveReview(1)} aria-keyshortcuts={ariaShortcut('Meta+F')} {...hoverTip('다음 수정 화면으로 이동', '⌘F')}><ArrowDown size={15} /></button>
+        </div>}
       </div>
       <div className="toolbar-end">
         {session && <button className="icon-button" aria-label="페이지 전체 복사" {...hoverTip('페이지 전체 복사', '', !pageCopyReady)} disabled={!pageCopyReady} onClick={copyPage}><ClipboardCopy size={18} /></button>}
-        {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', '⌘F')} onClick={find}><Search size={18} /></button>}
+        {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', reviewing ? '⌘⇧F' : '⌘F')} onClick={find}><Search size={18} /></button>}
         {session && <button className="icon-button" aria-label="같은 문서 새 창" {...hoverTip('같은 문서 새 창', '', busy || !!proposal || !isNative())} disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
         {session && <button className="icon-button" aria-label="새로고침" {...hoverTip('새로고침', '⌘R', busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current))} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} {...hoverTip('목차')} aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}

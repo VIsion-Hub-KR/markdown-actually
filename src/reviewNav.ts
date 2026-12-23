@@ -1,4 +1,4 @@
-// "다음 수정" in a draft moves by screenful, not by sentence: changes that fit on one screen are one stop.
+// The draft's up and down buttons move by screenful, not by sentence: changes that fit on one screen are one stop.
 const MARK = '.ai-change';
 const CLOSED = ".nb-content[data-open='false']";
 
@@ -32,11 +32,11 @@ function closedToggles(mark: Element, scroll: Element): HTMLElement[] {
 }
 
 /**
- * Scroll to the next screen that has changes, wrapping to the first. A change already on screen counts as seen;
- * one inside a closed toggle does not, and its toggle is opened (view state only: not saved, not an undo step).
- * Returns the stop now shown, or null when the draft has no marked change.
+ * Scroll to the next (1) or previous (-1) screen that has changes, wrapping at either end. A change already on screen
+ * counts as seen; one inside a closed toggle does not, and its toggle is opened (view state only: not saved, not an
+ * undo step). Returns the stop now shown, or null when the draft has no marked change.
  */
-export function showNextReviewStop(scroll: HTMLElement): ReviewStop | null {
+export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewStop | null {
   const measure = () => {
     const origin = scroll.getBoundingClientRect().top - scroll.scrollTop;
     return Array.from(scroll.querySelectorAll<HTMLElement>(MARK), mark => {
@@ -49,16 +49,32 @@ export function showNextReviewStop(scroll: HTMLElement): ReviewStop | null {
   const bottom = atEnd ? Infinity : view + headroom(height) + reach(height);
   let marks = measure();
   if (!marks.length) return null;
-  const next = Math.max(0, marks.findIndex(({ top, closed }) => top > bottom || (closed.length > 0 && top >= view)));
+  const stops = () => reviewStops(marks.map(mark => mark.top), height);
+  const open = (items: typeof marks) => {
+    const lines = new Set(items.flatMap(({ closed }) => closed));
+    for (const line of lines) line.querySelector<HTMLElement>(':scope > .nb-marker')?.click();
+    if (!lines.size) return false;
+    const hidden = () => marks.reduce((sum, { closed }) => sum + closed.length, 0), before = hidden();
+    marks = measure();
+    return hidden() < before; // false when nothing opened, so the search below always ends
+  };
 
-  // Open every toggle on the coming screen, so nothing there is passed over unseen.
-  const until = marks[next].top + reach(height);
-  const lines = new Set(marks.slice(next).filter(({ top }) => top <= until).flatMap(({ closed }) => closed));
-  for (const line of lines) line.querySelector<HTMLElement>(':scope > .nb-marker')?.click();
-  if (lines.size) marks = measure();
+  let target: number;
+  if (direction > 0) {
+    target = Math.max(0, marks.findIndex(({ top, closed }) => top > bottom || (closed.length > 0 && top >= view)));
+    // Open every toggle on the coming screen, so nothing there is passed over unseen.
+    const until = marks[target].top + reach(height);
+    open(marks.slice(target).filter(({ top }) => top <= until));
+  } else {
+    // The stop holding the last change above this screen. Opening its toggles can split it, so look again until none is closed.
+    const above = marks.filter(({ top }) => top < view).length;
+    const last = (above || marks.length) - 1;
+    do target = stops().filter(start => start <= last).at(-1)!;
+    while (open(marks.slice(target, last + 1)));
+  }
 
-  const { top } = marks[next];
+  const { top } = marks[target];
   if (top < view || top > bottom) scroll.scrollTo({ top: Math.max(0, top - headroom(height)), behavior: 'instant' });
-  const starts = reviewStops(marks.map(mark => mark.top), height);
-  return { index: starts.filter(start => start <= next).length, total: starts.length };
+  const starts = stops();
+  return { index: starts.filter(start => start <= target).length, total: starts.length };
 }
