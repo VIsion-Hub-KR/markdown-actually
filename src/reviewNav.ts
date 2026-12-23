@@ -66,9 +66,10 @@ export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewSt
     const until = marks[target].top + reach(height);
     open(marks.slice(target).filter(({ top }) => top <= until));
   } else {
-    // The stop holding the last change above this screen. Opening its toggles can split it, so look again until none is closed.
-    const above = marks.filter(({ top }) => top < view).length;
-    const last = (above || marks.length) - 1;
+    // The stop holding the last change not yet seen: above this screen, or on it but inside a closed toggle.
+    // Opening its toggles can split it, so look again until none is closed.
+    const unseen = marks.map(({ top, closed }) => top < view || (closed.length > 0 && top <= bottom)).lastIndexOf(true);
+    const last = unseen < 0 ? marks.length - 1 : unseen;
     do target = stops().filter(start => start <= last).at(-1)!;
     while (open(marks.slice(target, last + 1)));
   }

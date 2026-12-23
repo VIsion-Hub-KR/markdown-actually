@@ -296,10 +296,11 @@ export default function App() {
       if (command && event.shiftKey && (event.code === 'BracketRight' || event.code === 'BracketLeft')) { own(); h.cycle(event.code === 'BracketRight' ? 1 : -1); return; }
       // While a draft is under review ⌘G / ⌘B go up / down through its changed screens (B lies below G); bold is then on the toolbar only.
       const letter = (code: string, key: string) => event.code === code || (!event.code && event.key.toLowerCase() === key);
-      const reviewStep = !command || event.shiftKey ? 0 : letter('KeyG', 'g') ? -1 : letter('KeyB', 'b') ? 1 : 0;
-      if (reviewStep && tab?.hasReview()) {
+      // With Shift, in any document: its very top / bottom.
+      const vertical = !command ? 0 : letter('KeyG', 'g') ? -1 : letter('KeyB', 'b') ? 1 : 0;
+      if (vertical && tab && (event.shiftKey || tab.hasReview())) {
         own();
-        if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) tab.moveReview(reviewStep);
+        if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) (event.shiftKey ? tab.scrollToEnd : tab.moveReview)(vertical);
         return;
       }
       const commandFind = event.key.toLowerCase() === 'f' && command && !event.shiftKey;

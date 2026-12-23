@@ -432,6 +432,31 @@ describe('next changed screen in a draft', () => {
     expect(await press()).toBe(false);
   });
 
+  it('⌘⇧G and ⌘⇧B go to the very top and bottom of the document, in a draft and outside one', async () => {
+    const before = Array.from({ length: 40 }, (_, i) => line(i));
+    await open(before, before.map((text, i) => i === 12 || i === 30 ? `${text} 새로` : text));
+    const end = scroll.scrollHeight - HEIGHT;
+    await press();
+    expect(at()).toEqual([1110, '1/2']);
+    expect(await press({ shiftKey: true })).toBe(true);
+    expect(scroll.scrollTop).toBe(end);
+    expect(nav().querySelector('.review-stop')).toBeNull();
+    await press({ key: 'ㅎ', code: 'KeyG' }); // up from the bottom: the last changed screen
+    expect(at()).toEqual([2910, '2/2']);
+    await press({ key: 'ㅎ', code: 'KeyG', shiftKey: true, repeat: true });
+    expect(scroll.scrollTop).toBe(2910);
+    expect(await press({ key: 'ㅎ', code: 'KeyG', shiftKey: true })).toBe(true);
+    expect(scroll.scrollTop).toBe(0);
+    expect(dirty()).toBe(false);
+    mock.saveDocument.mockResolvedValueOnce({ ...file, content: before.join('\n\n') });
+    await menu('toggle-edit');
+    expect(nav()).toBeNull();
+    expect(await press({ shiftKey: true })).toBe(true);
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(await press({ key: 'G', code: 'KeyG', shiftKey: true })).toBe(true);
+    expect(scroll.scrollTop).toBe(0);
+  });
+
   it('opens a closed toggle that hides a change, without marking the document as edited', async () => {
     const before = Array.from({ length: 12 }, (_, i) => line(i));
     const toggle = (text: string) => `<toggle>\n바깥\n\n<toggle>\n안쪽\n\n${text}\n</toggle>\n</toggle>`;
@@ -457,6 +482,17 @@ describe('next changed screen in a draft', () => {
     await act(async () => { up().click(); });
     expect(at()[1]).toBe('1/2');
     expect(dirty()).toBe(false);
+  });
+
+  it('going up from the bottom does not pass over a change hidden in a closed toggle on that very screen', async () => {
+    const lines = Array.from({ length: 20 }, (_, i) => line(i));
+    const toggle = (text: string) => `<toggle>\n기록\n\n${text}\n</toggle>`;
+    await open([...lines, toggle('숨은 문장')], [...lines.map((text, i) => i === 2 ? `${text} 새로` : text), toggle('숨은 문장 새로')]);
+    await press({ shiftKey: true });
+    await act(async () => { up().click(); });
+    await wait(200);
+    expect(doc().querySelectorAll('.nb-content[data-open="false"]')).toHaveLength(0);
+    expect(nav().querySelector('.review-stop')!.textContent).toBe('2/2');
   });
 
   it('explains when nothing is marked, e.g. only deletions', async () => {

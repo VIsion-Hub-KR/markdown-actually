@@ -80,7 +80,7 @@ export type TabActions = {
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
   checkReview: () => void;
   hasApprovalShortcut: () => boolean;
-  hasReview: () => boolean; moveReview: (direction: 1 | -1) => void;
+  hasReview: () => boolean; moveReview: (direction: 1 | -1) => void; scrollToEnd: (direction: 1 | -1) => void;
   seed: () => Promise<TabSeed | null>;
 };
 type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
@@ -145,6 +145,13 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     const stop = showReviewStop(scrollRef.current, direction);
     setReviewStop(stop);
     if (!stop) setNotice({ kind: 'info', message: '표시할 수정이 없습니다. 글자를 지우기만 한 곳과 서식만 바꾼 곳은 표시하지 않습니다.' });
+  };
+  /** Top (-1) or bottom (1) of the document; the caret stays where it is. In source mode the text field scrolls itself. */
+  const scrollToEnd = (direction: 1 | -1) => {
+    const scroll = scrollRef.current;
+    if (!scroll || viewer) return;
+    for (const area of [scroll, scroll.querySelector('.source-editor')]) area?.scrollTo({ top: direction < 0 ? 0 : area.scrollHeight, behavior: 'instant' });
+    setReviewStop(null); // no longer at a stop
   };
 
   const revealLabel = isWindows() ? '파일 탐색기' : 'Finder';
@@ -552,14 +559,14 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   actionRef.current = {
     find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
     hasApprovalShortcut: () => approvalShortcut && !viewer && !settingsOpen && !shared.current,
-    hasReview: () => reviewing && !viewer, moveReview,
+    hasReview: () => reviewing && !viewer, moveReview, scrollToEnd,
     pickBrowserFile: () => input.current?.click(),
     notify: message => setNotice({ kind: 'info', message }), showError,
     composing: () => compositionActive.current, blocked: () => !!prompt || busyRef.current || !!guardResolver.current || !!conflictPath,
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
-    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), moveReview: call('moveReview'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
+    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), moveReview: call('moveReview'), scrollToEnd: call('scrollToEnd'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
     return () => register(tabId, null);
   }, [tabId, register]);
   useEffect(() => { onInfo(tabId, { name: session?.name ?? null, path: session?.document?.path ?? null, dirty, empty: session === null }); }, [tabId, onInfo, session?.name, session?.document?.path, dirty, session === null]);
