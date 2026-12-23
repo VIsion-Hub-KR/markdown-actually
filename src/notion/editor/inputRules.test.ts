@@ -111,10 +111,32 @@ describe('block shortcuts in the middle or at offset 0 of text (M17, MD18)', () 
     expect(tree('> ‸인용', '# ')).toBe('quote ""\n  heading level=1 "인용"');
     expect(tree('> ‸인용', '1. ')).toBe('quote ""\n  numbered "인용"');
   });
-  it('MD18 heading: 1. stays text (제목3), - stays text; only > converts', () => {
+  it('MD18 heading: 1. stays text (제목3), - stays text; > makes a toggle heading', () => {
     expect(tree('### ‸제목', '1. ')).toBe('heading level=3 "1. 제목"');
     expect(tree('## ‸제목', '- ')).toBe('heading level=2 "- 제목"');
     expect(tree('## ‸제목', '> ')).toBe('heading level=2 toggle=true open=true "제목"');
+  });
+  it('heading: # to #### changes the level, text and caret kept; the same level stays text', () => {
+    for (let from = 1; from <= 4; from++) for (let to = 1; to <= 4; to++) {
+      const result = typed(`${'#'.repeat(from)} ‸제목`, `${'#'.repeat(to)} `);
+      if (from === to) expect(result).toContain('제목');
+      else expect(result).toBe(`${'#'.repeat(to)} ‸제목`);
+    }
+    expect(tree('### ‸제목', '### ')).toBe('heading level=3 "### 제목"');
+    expect(typed('### ‸', '## ')).toBe('## ‸'); // empty heading
+    expect(tree('### 제‸목', '## ')).toBe('heading level=3 "제## 목"');
+    expect(tree('### ‸제목', '##### ')).toBe('heading level=3 "##### 제목"');
+  });
+  it('toggle heading: the level changes, the toggle, its children and the closed state stay', () => {
+    expect(tree('<toggle heading="h3">\n‸제목\n\n자식\n</toggle>\n\n밖', '## ')).toBe('heading level=2 toggle=true "제목"\n  paragraph "자식"\nparagraph "밖"');
+  });
+  it('⌘Z right after a level change gives the old level and the typed symbols back', () => {
+    const view = open('### ‸제목');
+    type(view, '## ');
+    expect(outline(view.state.doc)).toBe('heading level=2 "제목"');
+    const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true });
+    expect(view.someProp('handleKeyDown', handler => handler(view, event))).toBe(true);
+    expect(outline(view.state.doc)).toBe('heading level=3 "## 제목"');
   });
   it('T-3 a block with children turned into a heading: the children become following siblings', () => {
     expect(tree('<p>\n‸부모\n\n자식\n</p>', '## ')).toBe('heading level=2 "부모"\nparagraph "자식"');
