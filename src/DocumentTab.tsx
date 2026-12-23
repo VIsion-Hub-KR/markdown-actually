@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { ArrowDown, ArrowUp, Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpToLine, Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
 import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalPanel';
 import { FindBar } from './components/FindBar';
 import { hoverTip } from './components/HoverTip';
@@ -153,6 +153,13 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     for (const area of [scroll, scroll.querySelector('.source-editor')]) area?.scrollTo({ top: direction < 0 ? 0 : area.scrollHeight, behavior: 'instant' });
     setReviewStop(null); // no longer at a stop
   };
+  // The "top" button shows once the document (or the source text field) is scrolled down.
+  const [scrolledDown, setScrolledDown] = useState(false);
+  const checkScrolled = () => {
+    const scroll = scrollRef.current;
+    setScrolledDown(Math.max(scroll?.scrollTop ?? 0, scroll?.querySelector('.source-editor')?.scrollTop ?? 0) > 200);
+  };
+  useLayoutEffect(checkScrolled, [mode, session?.key]); // a replaced view may be at its top without a scroll event
 
   const revealLabel = isWindows() ? '파일 탐색기' : 'Finder';
   // Status-bar path opens only with ⌘ (Windows: Ctrl) + click, so a plain click can select the text (#34).
@@ -708,11 +715,13 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         return <div key={file.path} className={`recent-row ${isCurrent ? 'current' : ''} ${missing ? 'missing' : ''}`}><button className="recent-open" title={missing ? '파일을 찾을 수 없습니다. 옮겼거나 지웠을 수 있습니다.' : file.path} aria-current={isCurrent ? 'true' : undefined} disabled={missing} onClick={() => { if (!isCurrent) void openPaths([file.path]); }}><FileText size={16} /><span><span className="recent-name">{file.name}</span><small>{missing ? '파일을 찾을 수 없음' : folderLabel(file.path)}</small></span></button>{!isCurrent && <button className="icon-button recent-forget" aria-label={`${file.name} 목록에서 빼기`} title="목록에서 빼기" onClick={() => shell.forgetRecent(file.path)}><X size={14} /></button>}</div>;
       })}{moreRecent}</aside>}
       {sidebarOpen && <PanelResizer side="left" width={shell.panelWidths.sidebar} label="최근 파일 칸 너비" onResize={(width, done) => shell.resizePanel('sidebar', width, done)} onReset={() => shell.resizePanel('sidebar', null, true)} />}
-      <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
+      <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onScrollCapture={checkScrolled} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
         {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
         {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
       </main>
+      {/* Pressing it keeps the focus, so the caret stays in the editor. */}
+      {scrolledDown && <div className="scroll-top-corner"><button className="scroll-top" aria-label="맨 위로 이동" aria-keyshortcuts={ariaShortcut('Meta+Shift+G')} {...hoverTip('맨 위로 이동', '⌘⇧G')} onMouseDown={event => event.preventDefault()} onClick={() => scrollToEnd(-1)}><ArrowUpToLine size={18} /></button></div>}
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
       {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode === 'read' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onClick={() => Array.from(scrollRef.current?.querySelectorAll('[id]') ?? []).find(element => element.id === heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode !== 'read' ? '읽기 모드에서 목차를 볼 수 있습니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
