@@ -550,7 +550,7 @@ describe('desktop document lifecycle', () => {
   it('routes the native toggle menu through the same edit/save action and ignores it while saving', async () => {
     await act(async () => { root.render(<App />); });
     const edit = host.querySelector<HTMLButtonElement>('[aria-label="문서 편집"]')!;
-    expect(edit.title).toContain('⌘↵');
+    expect(edit.dataset.tipKeys).toBe('⌘↵');
     expect(edit.getAttribute('aria-keyshortcuts')).toBe('Meta+Enter');
     await act(async () => { mock.menuListener?.({ payload: 'toggle-edit' }); });
     expect(host.querySelector('[aria-label="시각 편집 테스트"]')).toBeTruthy();
@@ -785,14 +785,15 @@ describe('toolbar and recent-file sidebar', () => {
     const start = Array.from(host.querySelector('.toolbar-start')!.children);
     expect(start.map(item => item.getAttribute('aria-label') ?? item.className)).toEqual(['사이드바 열기 또는 닫기', 'button quiet new-button', 'button quiet open-button', 'button quiet save-button', 'button proposal-start']);
     expect(host.querySelector('.app-mark')).toBeNull();
-    expect(toggle()!.title).toBe('사이드바 (⌘\\)');
-    expect(toolbarButton('새로 만들기')!.title).toBe('새로 만들기 (⌘T)');
-    expect(toolbarButton('열기')!.title).toBe('열기 (⌘O)');
-    expect(toolbarButton('저장하기')!.title).toBe('저장하기 (⌘S)');
+    const tip = ({ dataset, title }: HTMLElement) => dataset.tip ? [dataset.tip, dataset.tipKeys].filter(Boolean).join(' ') : title;
+    expect(tip(toggle()!)).toBe('사이드바 ⌘\\');
+    expect(tip(toolbarButton('새로 만들기')!)).toBe('새로 만들기 ⌘T');
+    expect(tip(toolbarButton('열기')!)).toBe('열기 ⌘O');
+    expect(tip(toolbarButton('저장하기')!)).toBe('저장하기 ⌘S');
     expect(toolbarButton('파일 열기')).toBeUndefined();
     const end = Array.from(host.querySelectorAll<HTMLButtonElement>('.toolbar-end > button'));
     expect(end.map(button => button.getAttribute('aria-label'))).toEqual(['페이지 전체 복사', '찾기', '같은 문서 새 창', '새로고침', '목차 열기 또는 닫기', '휴지통으로 이동', '문서 편집', '다크모드 켜기']);
-    expect(end.slice(0, 5).map(button => button.title)).toEqual(['페이지 전체 복사', '찾기 (⌘F)', '같은 문서 새 창', '새로고침 (⌘R)', '목차']);
+    expect(end.slice(0, 5).map(tip)).toEqual(['페이지 전체 복사', '찾기 ⌘F', '같은 문서 새 창', '새로고침 ⌘R', '목차']);
     expect(host.querySelector('.toolbar-end')!.lastElementChild?.className).toBe('settings-anchor');
   });
 

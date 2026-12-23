@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { hoverTip } from './HoverTip';
 
 export type ViewerImage = { src: string; caption: string };
 
@@ -32,10 +33,10 @@ export function ImageViewer({ images, start, onClose }: { images: ViewerImage[];
 
   if (!image) return null;
   return <div className="image-viewer" role="dialog" aria-modal="true" aria-label="이미지 크게 보기" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <button ref={closeRef} className="image-viewer-close" aria-label="닫기" title="닫기 (Esc)" onClick={onClose}><X size={20} /></button>
+    <button ref={closeRef} className="image-viewer-close" aria-label="닫기" {...hoverTip('닫기', 'Esc')} onClick={onClose}><X size={20} /></button>
     {images.length > 1 && <>
-      <button className="image-viewer-step previous" aria-label="이전 이미지" title="이전 이미지 (←)" onClick={() => step(-1)}><ChevronLeft size={26} /></button>
-      <button className="image-viewer-step next" aria-label="다음 이미지" title="다음 이미지 (→)" onClick={() => step(1)}><ChevronRight size={26} /></button>
+      <button className="image-viewer-step previous" aria-label="이전 이미지" {...hoverTip('이전 이미지', '←')} onClick={() => step(-1)}><ChevronLeft size={26} /></button>
+      <button className="image-viewer-step next" aria-label="다음 이미지" {...hoverTip('다음 이미지', '→')} onClick={() => step(1)}><ChevronRight size={26} /></button>
     </>}
     <div className={`image-viewer-stage${actual ? ' actual' : ''}`} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
       <img src={image.src} alt={image.caption} title={actual ? '화면에 맞추기' : '원래 크기로 보기'} onClick={() => setActual(value => !value)} />

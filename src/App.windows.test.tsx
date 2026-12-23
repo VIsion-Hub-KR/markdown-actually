@@ -124,7 +124,7 @@ describe('Windows app keys (no native menu)', () => {
     for (const key of ['o', 's', 'n', 't', 'w', 'q']) expect((await press({ key, metaKey: true })).event.defaultPrevented).toBe(false);
     expect(mock.pickAndOpen).not.toHaveBeenCalled();
     expect(mock.windowShortcut).not.toHaveBeenCalled();
-    expect(host.querySelector('.new-button')!.getAttribute('title')).toBe('새로 만들기 (⌘T)');
+    expect(host.querySelector<HTMLElement>('.new-button')!.dataset).toMatchObject({ tip: '새로 만들기', tipKeys: '⌘T' });
     expect(host.querySelector('[aria-label="새로고침"]')!.getAttribute('aria-keyshortcuts')).toBe('Meta+R');
   });
 });
@@ -133,7 +133,11 @@ describe('Windows labels and paths', () => {
   it('writes every toolbar shortcut with Ctrl and shows Windows folders', async () => {
     localStorage.setItem('markdown:recent-files', JSON.stringify([{ path: 'D:\\메모\\영상\\b.md', name: 'b.md' }]));
     await act(async () => { root.render(<App />); });
-    const title = (selector: string) => host.querySelector(selector)!.getAttribute('title');
+    // An enabled button shows its shortcut in the app's hover tip, a disabled one in the system tooltip.
+    const title = (selector: string) => {
+      const element = host.querySelector<HTMLElement>(selector)!, { tip, tipKeys } = element.dataset;
+      return tip ? `${tip} (${tipKeys})` : element.getAttribute('title');
+    };
     expect(title('.sidebar-toggle')).toBe('사이드바 (Ctrl+\\)');
     expect(title('.new-button')).toBe('새로 만들기 (Ctrl+T)');
     expect(title('.open-button')).toBe('열기 (Ctrl+O)');

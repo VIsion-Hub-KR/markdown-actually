@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { FileText, Plus, X } from 'lucide-react';
-import { shortcutText } from '../platform';
+import { hoverTip } from './HoverTip';
 import { tabTitle, type TabInfo } from '../tabs';
 
 // A tab being dragged in this strip: x is the cursor in the page (logical px), grab the cursor's offset inside the tab.
@@ -64,10 +64,10 @@ export function TabBar({ tabs, activeId, dragging, zoom, stripRef, onActivate, o
           <FileText size={14} className="tab-icon" />
           <span className="tab-title">{title}</span>
           {tab.info.dirty && <span className="dirty-dot" aria-label="저장하지 않은 변경 사항" />}
-          <button className="tab-close" aria-label={`${title} 탭 닫기`} title={shortcutText('탭 닫기 (⌘W)')} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={13} /></button>
+          <button className="tab-close" aria-label={`${title} 탭 닫기`} title="" {...hoverTip('탭 닫기', '⌘W')} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={13} /></button>
         </div>
       </Fragment>;
     })}
-    <button className="icon-button tab-new" aria-label="새 탭" title={shortcutText('새 탭 (⌘T)')} onClick={onNew}><Plus size={16} /></button>
+    <button className="icon-button tab-new" aria-label="새 탭" {...hoverTip('새 탭', '⌘T')} onClick={onNew}><Plus size={16} /></button>
   </div>;
 }

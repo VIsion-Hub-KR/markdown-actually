@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
+import { HoverTip } from './components/HoverTip';
 import { TabBar, type StripDrag } from './components/TabBar';
 import { clampPanel } from './components/PanelResizer';
 import * as native from './native';
@@ -304,6 +305,12 @@ export default function App() {
         if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) void tab.toggleEditing();
         return;
       }
+      // ⌘J: the next screen with changes, while a draft is under review.
+      if (command && !event.shiftKey && (event.code === 'KeyJ' || (!event.code && event.key.toLowerCase() === 'j')) && tab?.hasReview()) {
+        own();
+        if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) tab.nextReview();
+        return;
+      }
       const commandEnter = event.key === 'Enter' && command && !event.shiftKey;
       const commandReload = event.key.toLowerCase() === 'r' && command && !event.shiftKey;
       if (commandEnter || commandReload) {
@@ -419,5 +426,6 @@ export default function App() {
   return <div className="tab-host">
     {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={onTrashed} register={register} />)}
     {tabBar}
+    <HoverTip />
   </div>;
 }

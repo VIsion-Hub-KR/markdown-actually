@@ -273,3 +273,13 @@ article .nb-block[data-type='image'] img[src] { cursor: zoom-in; }
   .proposal-date { display: none; }
   .proposal-detail { font-size: 11px; }
 }
+
+/* Button tooltip: name, then its shortcut. Colors follow the editor's tooltip (--nb-tooltip-*). */
+.hover-tip {
+  position: fixed; z-index: 1000; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px;
+  background: rgb(32, 32, 32); color: #fff; box-shadow: 0 2px 8px #0003;
+  font-size: 12px; line-height: 17px; font-weight: 500; white-space: nowrap; pointer-events: none;
+}
+.hover-tip kbd { padding: 0 5px; border-radius: 4px; background: #ffffff29; color: #fff; font: inherit; }
+:root[data-appearance='dark'] .hover-tip { background: rgb(58, 60, 57); }
+.review-stop { font-variant-numeric: tabular-nums; }
