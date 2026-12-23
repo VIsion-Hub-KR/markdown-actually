@@ -198,8 +198,8 @@ export function TableMenu({ bridge, request, run, onClose }: {
     if (event.nativeEvent.isComposing) return;
     // Esc closes the menu; the row / column stays selected (raw t_handlemenus afterEscOverlay).
     if (key === 'Escape') { event.preventDefault(); if (sub) setSub(null); else onClose(true); return; }
-    // ⌘D (⌘⇧D in a draft under review) = 복제, the shortcut the item shows (inference: the key itself was not pressed in the measurement).
-    if (modKey(event) && !event.altKey && key.toLowerCase() === 'd') {
+    // ⌘D = 복제, the shortcut the item shows (inference: the key itself was not pressed in the measurement).
+    if (modKey(event) && !event.shiftKey && !event.altKey && key.toLowerCase() === 'd') {
       event.preventDefault();
       const duplicate = entries.find(entry => entry.action?.type === 'duplicate');
       if (duplicate) pick(duplicate, -1);

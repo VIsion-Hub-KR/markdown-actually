@@ -88,7 +88,7 @@ export function useInlineMenus(): InlineMenusController {
   return useState(createInlineMenusController)[0];
 }
 
-export function InlineMenus({ controller, bridge, hideCodeShortcut }: { controller: InlineMenusController; bridge: NotionBridge | null; hideCodeShortcut?: boolean }) {
+export function InlineMenus({ controller, bridge, hideCodeShortcut, hideBoldShortcut }: { controller: InlineMenusController; bridge: NotionBridge | null; hideCodeShortcut?: boolean; hideBoldShortcut?: boolean }) {
   const [request, setRequest] = useState<Request | null>(null);
   const preview = useLinkPreview(bridge);
 
@@ -155,7 +155,7 @@ export function InlineMenus({ controller, bridge, hideCodeShortcut }: { controll
   const copyText = controller.editorHooks()?.copyText;
 
   return <>
-    <SelectionToolbar bridge={bridge} actions={actions} hideCodeShortcut={hideCodeShortcut} />
+    <SelectionToolbar bridge={bridge} actions={actions} hideCodeShortcut={hideCodeShortcut} hideBoldShortcut={hideBoldShortcut} />
     {request?.kind === 'link' ? <LinkPopover key={`${request.target.from}:${request.target.mode}`} bridge={bridge} request={request} onClose={close} /> : null}
     {request?.kind === 'icon' ? <IconPicker key={request.pos} bridge={bridge} request={request} onClose={close} /> : null}
     {request?.kind === 'equation' ? <EquationPopover key={request.pos} bridge={bridge} request={request} onClose={close} /> : null}
