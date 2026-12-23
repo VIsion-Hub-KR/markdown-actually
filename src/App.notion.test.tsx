@@ -585,6 +585,52 @@ describe('original-preserving proposals', () => {
     expect(mock.changeProposal).not.toHaveBeenCalled();
   });
 
+  const commandD = { key: 'd', code: 'KeyD', metaKey: true };
+
+  it('approves once with ⌘D and cancels with Escape wherever focus is, only while the approval dialog is open', async () => {
+    mock.openPath.mockResolvedValueOnce(proposal);
+    await act(async () => { root.render(<App />); });
+    await press(window, commandD);
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+    await press(doc(), commandE);
+    const [cancel, confirm] = host.querySelectorAll<HTMLButtonElement>('.proposal-dialog.approve button');
+    expect([cancel, confirm].map(button => button.getAttribute('aria-keyshortcuts'))).toEqual(['Escape', 'Meta+D']);
+    expect([cancel, confirm].map(button => button.dataset.tipKeys)).toEqual(['Esc', '⌘D']);
+    // A click beside the buttons leaves focus on the page itself.
+    await act(async () => { confirm.blur(); });
+    expect(document.activeElement).toBe(document.body);
+    await press(document.body, { key: 'Escape', isComposing: true });
+    expect(host.querySelector('.proposal-dialog.approve')).toBeTruthy();
+    expect(await press(document.body, { key: 'Escape' })).toBe(true);
+    expect(host.querySelector('.proposal-dialog')).toBeNull();
+    await press(doc(), commandE);
+    for (const extra of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }]) expect(await press(document.body, { ...commandD, ...extra })).toBe(true);
+    for (const extra of [{ shiftKey: true }, { altKey: true }, { ctrlKey: true }, { metaKey: false }, { metaKey: false, ctrlKey: true }]) await press(document.body, { ...commandD, ...extra });
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+    mock.changeProposal.mockResolvedValueOnce({ ...base, content: proposal.content });
+    expect(await press(document.body, { ...commandD, key: 'ㅇ' })).toBe(true);
+    expect(mock.changeProposal).toHaveBeenCalledExactlyOnceWith(proposal, 'approve', proposal.content, '');
+    expect(host.querySelector('.proposal-bar')).toBeNull();
+    await press(document.body, commandD);
+    expect(mock.changeProposal).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps ⌘D away from the other draft dialogs and from an approval dialog in a hidden tab', async () => {
+    mock.openPath.mockResolvedValueOnce(proposal);
+    await act(async () => { root.render(<App />); });
+    await click('드래프트 삭제');
+    await press(document.activeElement!, commandD);
+    expect(host.querySelector('.proposal-dialog.discard')).toBeTruthy();
+    await click('취소');
+    await press(doc(), commandE);
+    await menu('new');
+    expect(host.querySelector('.tab-page.inactive .proposal-dialog.approve')).toBeTruthy();
+    await press(window, commandD);
+    await press(window, { key: 'Escape' });
+    expect(host.querySelector('.tab-page.inactive .proposal-dialog.approve')).toBeTruthy();
+    expect(mock.changeProposal).not.toHaveBeenCalled();
+  });
+
   it.each([base, { ...proposal, proposal: { ...info, status: 'returned' } }, { ...proposal, proposal: { ...info, conflict: true } }])(
     'leaves ⌘E available to the editor without an approvable draft (%#)', async file => {
       mock.openPath.mockResolvedValueOnce(file);

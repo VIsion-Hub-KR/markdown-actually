@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NativeDocument, ProposalAction, ProposalInfo } from '../native';
+import { ariaShortcut, isWindows } from '../platform';
+import { hoverTip } from './HoverTip';
 
 const actions = {
   start: ['드래프트 시작', '수정안은 이 기기에만 저장됩니다. 원본은 승인할 때까지 유지됩니다.'],
@@ -12,12 +14,32 @@ const actions = {
 export type Prompt = keyof typeof actions;
 type Decision = Exclude<ProposalAction, 'save'>;
 
-export function ProposalDialog({ action, document, onCancel, onConfirm }: {
-  action: Prompt; document: NativeDocument; onCancel: () => void;
+/** `active`: this dialog is the one on screen (its tab is shown and nothing covers it). */
+export function ProposalDialog({ action, document, active, onCancel, onConfirm }: {
+  action: Prompt; document: NativeDocument; active: boolean; onCancel: () => void;
   onConfirm: (action: Decision, author: string) => void;
 }) {
   const [author, setAuthor] = useState('');
   const [label, description] = actions[action];
+  const approving = action === 'approve';
+  const answer = useRef({ onCancel, onConfirm }); answer.current = { onCancel, onConfirm };
+  // On the window, because a click beside the buttons takes focus out of the dialog. Only while the approval dialog is on screen.
+  useEffect(() => {
+    if (!approving || !active) return;
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.shiftKey || event.altKey) return;
+      const command = isWindows() ? event.ctrlKey && !event.metaKey : event.metaKey && !event.ctrlKey;
+      const approve = command && (event.code === 'KeyD' || (!event.code && event.key.toLowerCase() === 'd'));
+      const cancel = event.key === 'Escape' && !event.metaKey && !event.ctrlKey;
+      if (!approve && !cancel) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (event.repeat || event.isComposing || event.keyCode === 229) return;
+      if (approve) answer.current.onConfirm('approve', '');
+      else answer.current.onCancel();
+    };
+    window.addEventListener('keydown', keyDown, true);
+    return () => window.removeEventListener('keydown', keyDown, true);
+  }, [approving, active]);
   return <div className="dialog-backdrop" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onCancel(); }}>
     <form className={'dialog proposal-dialog ' + action} role="dialog" aria-modal="true" aria-label={label}
       onSubmit={e => { e.preventDefault(); if (action !== 'preview') onConfirm(action, author.trim()); }}>
@@ -28,10 +50,11 @@ export function ProposalDialog({ action, document, onCancel, onConfirm }: {
         placeholder="이름 또는 팀에서 쓰는 별명" onChange={e => setAuthor(e.target.value)} /></label>}
       {action === 'preview' && <pre>{document.proposal?.preservedOriginal ?? document.reviewBase}</pre>}
       <div className="dialog-actions">
-        <button className="button" type="button" onClick={onCancel} autoFocus={action !== 'start' && action !== 'approve'}>{action === 'preview' ? '닫기' : '취소'}</button>
+        <button className="button" type="button" onClick={onCancel} autoFocus={action !== 'start' && !approving}
+          {...(approving ? { 'aria-keyshortcuts': 'Escape', ...hoverTip('취소', 'Esc') } : {})}>{action === 'preview' ? '닫기' : '취소'}</button>
         {action !== 'preview' && <button type="submit" className="button primary" disabled={action === 'start' && !author.trim()}
-          autoFocus={action === 'approve'} onKeyDown={e => {
-            if (action !== 'approve' || e.key !== 'Enter') return;
+          autoFocus={approving} {...(approving ? { 'aria-keyshortcuts': ariaShortcut('Meta+D'), ...hoverTip(label, '⌘D') } : {})} onKeyDown={e => {
+            if (!approving || e.key !== 'Enter') return;
             e.preventDefault();
             if (e.repeat || e.nativeEvent.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
             e.currentTarget.click();
