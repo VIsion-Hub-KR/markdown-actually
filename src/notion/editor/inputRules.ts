@@ -9,7 +9,7 @@ import { createBlock, isBlock } from '../schema';
 // - Block shortcuts fire only at the block start (offset 0). Typed in the middle they stay text (M17).
 // - At offset 0 of a block with text: lists, to-dos, toggles, callout lines and toggle children change kind in place
 //   (depth and children kept, C-16); a quote keeps itself and moves its text into a new first child (Q-11);
-//   a heading only takes `> ` (toggle heading, M16) and keeps every other shortcut as text (`1. ` in 제목3, MD18).
+//   a heading takes `# `–`#### ` (another level) and `> ` (toggle heading, M16), and keeps the rest as text (`1. ` in 제목3, MD18).
 // - Kind changes reuse the turn-into rules (children, absorption): commands/turnInto.ts.
 // - ⌘Z right after a shortcut gives the typed symbol back with the caret after it: undoShortcut (L-14).
 
@@ -81,7 +81,12 @@ function blockShortcut(state: EditorState, match: RegExpMatchArray, start: numbe
   const kind = content.type.name;
   const hasText = content.content.size > end - start;
   if (kind === 'heading') {
-    // Only `> ` converts a heading: toggle heading of the same level (absorbs following blocks, T-9). MD18: `1. ` stays text.
+    // Another `#` count changes only the level; a toggle heading keeps its children and open state. The same level stays text.
+    if (shortcut.target.type === 'heading') {
+      const { level } = shortcut.target;
+      return level === content.attrs.level ? null : state.tr.delete(start, end).setNodeAttribute(blockPos + 1, 'level', level).scrollIntoView();
+    }
+    // `> `: toggle heading of the same level (absorbs following blocks, T-9). MD18: `1. ` stays text.
     if (shortcut.target.type !== 'toggle' || content.attrs.toggle) return null;
     shortcut.target = { type: 'heading', level: content.attrs.level, toggle: true };
   } else if (!IN_PLACE.has(kind) || sameKind(content, shortcut)) return null;
