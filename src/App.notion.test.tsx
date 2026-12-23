@@ -350,6 +350,86 @@ describe('AI draft review', () => {
   });
 });
 
+describe('next changed screen in a draft', () => {
+  // jsdom has no layout: each block is 100px tall in a 600px viewport; what a closed toggle hides measures 0.
+  const HEIGHT = 600, LINE = 100;
+  let scroll: HTMLElement;
+  const line = (n: number) => `문단 ${n}`;
+  function layout() {
+    scroll = host.querySelector<HTMLElement>('.document-scroll')!;
+    const shown = () => [...doc().querySelectorAll<HTMLElement>('.nb-content')].filter(item => {
+      for (let kids = item.closest('.nb-children'); kids; kids = kids.parentElement!.closest('.nb-children')) if (kids.parentElement!.querySelector(':scope > [data-open="false"]')) return false;
+      return true;
+    });
+    Object.defineProperties(scroll, { clientHeight: { value: HEIGHT }, scrollHeight: { get: () => shown().length * LINE + 400 } });
+    scroll.scrollTo = vi.fn((options: ScrollToOptions) => { scroll.scrollTop = Math.min(options.top!, scroll.scrollHeight - HEIGHT); }) as never;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const index = shown().indexOf(this.closest<HTMLElement>('.nb-content')!);
+      return { top: this === scroll || index < 0 ? 0 : index * LINE - scroll.scrollTop } as DOMRect;
+    });
+  }
+  const open = async (before: string[], after: string[]) => {
+    mock.openPath.mockResolvedValueOnce({ ...file, content: after.join('\n\n'), reviewBase: before.join('\n\n') });
+    await act(async () => { root.render(<App />); });
+    layout();
+  };
+  const button = () => host.querySelector<HTMLButtonElement>('.review-jump')!;
+  const press = async (init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key: 'ㅓ', code: 'KeyJ', metaKey: true, bubbles: true, cancelable: true, ...init });
+    await act(async () => { doc().dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('goes screen by screen, not change by change, and wraps to the first', async () => {
+    const before = Array.from({ length: 40 }, (_, i) => line(i));
+    const changed = [1, 2, 12, 13, 14, 30];
+    await open(before, before.map((text, i) => changed.includes(i) ? `${text} 새로` : text));
+    expect(button().textContent).toContain('다음 수정');
+    const visited: [number, string][] = [];
+    for (let i = 0; i < 3; i++) {
+      await act(async () => { button().click(); });
+      visited.push([scroll.scrollTop, button().querySelector('.review-stop')!.textContent!]);
+    }
+    // 1 and 2 were on screen from the start; 12–14 are one stop; then 30; then back to 1.
+    expect(visited).toEqual([[1110, '2/3'], [2910, '3/3'], [10, '1/3']]);
+    expect(dirty()).toBe(false);
+  });
+
+  it('⌘J does the same with a Korean layout, ignores repeats and composition, and is left alone outside a draft', async () => {
+    const before = Array.from({ length: 20 }, (_, i) => line(i));
+    await open(before, before.map((text, i) => i === 12 ? `${text} 새로` : text));
+    await press({ repeat: true }); await press({ isComposing: true });
+    expect(scroll.scrollTop).toBe(0);
+    expect(await press()).toBe(true);
+    expect(scroll.scrollTop).toBe(1110);
+    vi.restoreAllMocks();
+    mock.saveDocument.mockResolvedValueOnce(file);
+    await menu('toggle-edit');
+    expect(button()).toBeNull();
+    expect(await press()).toBe(false);
+  });
+
+  it('opens a closed toggle that hides a change, without marking the document as edited', async () => {
+    const before = Array.from({ length: 12 }, (_, i) => line(i));
+    const toggle = (text: string) => `<toggle>\n바깥\n\n<toggle>\n안쪽\n\n${text}\n</toggle>\n</toggle>`;
+    await open([...before, toggle('숨은 문장')], [...before, toggle('숨은 문장 새로')]);
+    expect(doc().querySelectorAll('.nb-content[data-open="false"]')).toHaveLength(2);
+    await act(async () => { button().click(); });
+    await wait(200);
+    expect(doc().querySelectorAll('.nb-content[data-open="false"]')).toHaveLength(0);
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(button().querySelector('.review-stop')!.textContent).toBe('1/1');
+    expect(dirty()).toBe(false);
+  });
+
+  it('explains when nothing is marked, e.g. only deletions', async () => {
+    await open(['남는 문장', '지운 문장'], ['남는 문장']);
+    await act(async () => { button().click(); });
+    expect(host.querySelector('.notice')?.textContent).toContain('표시할 수정이 없습니다');
+  });
+});
+
 describe('original-preserving proposals', () => {
   const info = { token: 'p1', author: '기획팀', status: 'private', updated: 1000, conflict: false, ai: false };
   const base = { ...file, content: '일정은 수요일입니다.' };

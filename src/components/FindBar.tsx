@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
 import { findDocumentRanges, findTextOffsets, type TextMatch } from '../find';
-import { shortcutText } from '../platform';
+import { hoverTip } from './HoverTip';
 
 type Props = { open: boolean; documentKey: number; onClose: () => void };
 export function FindBar({ open, documentKey, onClose }: Props) {
@@ -77,8 +77,8 @@ export function FindBar({ open, documentKey, onClose }: Props) {
     <Search size={16} aria-hidden="true" />
     <input ref={field} type="text" aria-label="문서에서 찾기" placeholder="문서에서 찾기" value={query} onInput={event => setQuery(event.currentTarget.value)} spellCheck={false} />
     <span className="find-count" role="status" aria-live="polite">{query ? total ? `${index + 1} / ${total}` : '결과 없음' : ''}</span>
-    <button className="icon-button" aria-label="이전 검색 결과" title={shortcutText('이전 결과 (⇧Enter)')} disabled={!total} onClick={() => move(-1)}><ArrowUp size={16} /></button>
-    <button className="icon-button" aria-label="다음 검색 결과" title="다음 결과 (Enter)" disabled={!total} onClick={() => move(1)}><ArrowDown size={16} /></button>
-    <button className="icon-button" aria-label="검색 닫기" title="검색 닫기 (Esc)" onClick={onClose}><X size={16} /></button>
+    <button className="icon-button" aria-label="이전 검색 결과" {...hoverTip('이전 결과', '⇧Enter', !total)} disabled={!total} onClick={() => move(-1)}><ArrowUp size={16} /></button>
+    <button className="icon-button" aria-label="다음 검색 결과" {...hoverTip('다음 결과', 'Enter', !total)} disabled={!total} onClick={() => move(1)}><ArrowDown size={16} /></button>
+    <button className="icon-button" aria-label="검색 닫기" {...hoverTip('검색 닫기', 'Esc')} onClick={onClose}><X size={16} /></button>
   </div>;
 }
