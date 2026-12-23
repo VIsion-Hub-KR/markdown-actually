@@ -124,6 +124,10 @@ button svg { flex-shrink: 0; }
 .empty-hint { margin-top: 60px; font-size: 11px; color: var(--muted); }
 .workspace { flex: 1; display: flex; min-height: 0; position: relative; }
 .document-scroll { flex: 1; overflow: auto; min-width: 0; scroll-behavior: smooth; }
+/* 맨 위로 이동(#88): 폭이 없는 칸을 문서 바로 옆에 두어, 목차를 열어도 문서의 오른쪽 아래에 있음 */
+.scroll-top-corner { position: relative; z-index: 1; flex: none; width: 0; }
+.scroll-top { position: absolute; right: 22px; bottom: 20px; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--secondary); box-shadow: var(--shadow); }
+.scroll-top:hover { background: var(--surface-hover); color: var(--text); }
 /* Notion식 편집기 페이지: 읽기·편집이 같은 모양입니다(설계 §2). 편집기 배경이 문서 영역을 채웁니다.
    위 여백 52px + .nb-doc 위 16px = 이전 문서 화면의 첫 글 위치 68px. 제목 이동 위치는 스크롤 영역 위 64px(REA §17-2 A). */
 .notion-page { display: flex; flex-direction: column; min-height: 100%; }

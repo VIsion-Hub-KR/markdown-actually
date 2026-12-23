@@ -457,6 +457,52 @@ describe('next changed screen in a draft', () => {
     expect(scroll.scrollTop).toBe(0);
   });
 
+  const topButton = () => host.querySelector<HTMLButtonElement>('.scroll-top');
+  const scrollBy = async (area: HTMLElement, top: number) => { await act(async () => { area.scrollTop = top; area.dispatchEvent(new Event('scroll')); }); };
+
+  it('a button at the bottom right appears once an ordinary document is scrolled down and goes back to its top', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...file, content: Array.from({ length: 40 }, (_, i) => line(i)).join('\n\n') });
+    await act(async () => { root.render(<App />); });
+    layout();
+    expect(nav()).toBeNull();
+    expect(topButton()).toBeNull();
+    await scrollBy(scroll, 1500);
+    expect(topButton()!.getAttribute('aria-label')).toBe('맨 위로 이동');
+    expect(topButton()!.getAttribute('data-tip-keys')).toBe('⌘⇧G');
+    await act(async () => { topButton()!.click(); });
+    expect(scroll.scrollTop).toBe(0);
+    await scrollBy(scroll, 0);
+    expect(topButton()).toBeNull();
+    expect(dirty()).toBe(false);
+  });
+
+  it('the button leaves the caret in the editor', async () => {
+    const before = Array.from({ length: 40 }, (_, i) => line(i));
+    await open(before, before);
+    await scrollBy(scroll, 1500);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    await act(async () => { topButton()!.dispatchEvent(down); });
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it('the button follows the text field in source mode and does not stay behind after leaving it', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...file, content: Array.from({ length: 40 }, (_, i) => line(i)).join('\n\n') });
+    await act(async () => { root.render(<App />); });
+    layout();
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="더 보기"]')!.click(); });
+    await act(async () => { [...host.querySelectorAll<HTMLElement>('.settings-menu button')].at(-1)!.click(); });
+    const source = host.querySelector<HTMLElement>('.source-editor')!;
+    for (const area of [scroll, source]) area.scrollTo = vi.fn((options: ScrollToOptions) => { area.scrollTop = options.top!; }) as never;
+    await scrollBy(source, 900);
+    await act(async () => { topButton()!.click(); });
+    expect(source.scrollTop).toBe(0);
+    await scrollBy(source, 900);
+    expect(topButton()).toBeTruthy();
+    await menu('toggle-edit');
+    expect(host.querySelector('.source-editor')).toBeNull();
+    expect(topButton()).toBeNull();
+  });
+
   it('opens a closed toggle that hides a change, without marking the document as edited', async () => {
     const before = Array.from({ length: 12 }, (_, i) => line(i));
     const toggle = (text: string) => `<toggle>\n바깥\n\n<toggle>\n안쪽\n\n${text}\n</toggle>\n</toggle>`;
