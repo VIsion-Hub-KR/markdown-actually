@@ -15,7 +15,8 @@ import { blockAt, prevSibling, topMost, type BlockRef } from '../commands/struct
 import type { NotionBridge } from '../editor/bridge';
 import { contentOf, type BulletFormat } from '../schema';
 import { atPoint, belowBlock, besideHandle, box, rightOf, submenuBeside, toBox, type Box, type Placed } from './drag/geometry';
-import { MenuHint, viewport as visibleArea } from './inlineKit';
+import { shortcutText } from '../../platform';
+import { viewport as visibleArea } from './inlineKit';
 import { calloutDefaults, recentColors, rememberCalloutColor, rememberColor } from './prefs';
 
 // Block menu (⋮⋮ click, ⌘/, code toolbar ⋯, right click) with the 전환 / 색 / 목록 형식 / 인용 크기 submenus.
@@ -373,7 +374,7 @@ export function Row({ entry, active, onHover, onPick, rowRef }: { entry: MenuEnt
   >
     {entry.swatch ? <Swatch {...entry.swatch} /> : <Icon name={entry.icon} />}
     <span className="nb-menu-text">{entry.label}</span>
-    {entry.hint && <MenuHint keys={entry.hint} />}
+    {entry.hint && <span className="nb-menu-hint">{shortcutText(entry.hint)}</span>}
     {entry.submenu && <span className="nb-menu-arrow" aria-hidden="true">›</span>}
     {entry.toggle !== undefined && <span className="nb-switch" role="switch" aria-checked={entry.toggle} aria-label={entry.label} />}
   </div>;

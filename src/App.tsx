@@ -294,15 +294,15 @@ export default function App() {
       if (command && !event.shiftKey && digit) { own(); if (!event.repeat) h.goToDigit(Number(digit[1])); return; }
       if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) { own(); h.cycle(event.shiftKey ? -1 : 1); return; }
       if (command && event.shiftKey && (event.code === 'BracketRight' || event.code === 'BracketLeft')) { own(); h.cycle(event.code === 'BracketRight' ? 1 : -1); return; }
-      // While a draft is under review ⌘D / ⌘F go up / down through its changed screens; find is then ⌘⇧F and duplicate ⌘⇧D.
+      // While a draft is under review ⌘G / ⌘B go up / down through its changed screens (B lies below G); bold is then on the toolbar only.
       const letter = (code: string, key: string) => event.code === code || (!event.code && event.key.toLowerCase() === key);
-      const reviewStep = !command || event.shiftKey ? 0 : letter('KeyD', 'd') ? -1 : letter('KeyF', 'f') ? 1 : 0;
+      const reviewStep = !command || event.shiftKey ? 0 : letter('KeyG', 'g') ? -1 : letter('KeyB', 'b') ? 1 : 0;
       if (reviewStep && tab?.hasReview()) {
         own();
         if (!event.repeat && !composing && event.keyCode !== 229 && !tab.blocked()) tab.moveReview(reviewStep);
         return;
       }
-      const commandFind = event.key.toLowerCase() === 'f' && command;
+      const commandFind = event.key.toLowerCase() === 'f' && command && !event.shiftKey;
       if (commandFind) { own(); if (!event.repeat && !composing) tab?.find(); return; }
       const commandSidebar = event.code === 'Backslash' && command && !event.shiftKey;
       if (commandSidebar) { own(); if (!event.repeat && !composing) h.toggleSidebar(); return; }

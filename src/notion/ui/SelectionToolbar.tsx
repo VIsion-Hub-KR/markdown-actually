@@ -66,7 +66,7 @@ function TurnMenu({ bridge, position, current, onPick }: { bridge: NotionBridge;
   </div>;
 }
 
-export function SelectionToolbar({ bridge, actions, hideCodeShortcut }: { bridge: NotionBridge; actions: ToolbarActions; hideCodeShortcut?: boolean }) {
+export function SelectionToolbar({ bridge, actions, hideCodeShortcut, hideBoldShortcut }: { bridge: NotionBridge; actions: ToolbarActions; hideCodeShortcut?: boolean; hideBoldShortcut?: boolean }) {
   const [shown, setShown] = useState<{ info: ToolbarInfo; at: Point } | null>(null);
   const [menu, setMenu] = useState<'turn' | 'color' | null>(null);
   const shownRef = useRef(shown);
@@ -192,7 +192,7 @@ export function SelectionToolbar({ bridge, actions, hideCodeShortcut }: { bridge
           ref={colorButton} type="button" className="nb-toolbar-btn" aria-label="텍스트 색" aria-haspopup="menu" aria-expanded={menu === 'color'}
           onMouseDown={keepFocus} onClick={() => { tips.hide(); setMenu(menu === 'color' ? null : 'color'); }} {...tips.bind('텍스트 색', '⌘⇧H')}
         ><span className="nb-toolbar-a" data-color={colorName} data-background={backgroundName}>A</span></button>
-        {format('bold', '굵게', '⌘B', <Bold />)}
+        {format('bold', '굵게', hideBoldShortcut ? '' : '⌘B', <Bold />)}
         {format('italic', '기울임꼴로 표시', '⌘I', <Italic />)}
         {format('underline', '밑줄', '⌘U', <Underline />)}
         <button type="button" className="nb-toolbar-btn is-narrow" aria-label="형식 초기화" onMouseDown={keepFocus} onClick={() => run(clearFormatting)} {...tips.bind('형식 초기화', '⌘⌥\\')}><RemoveFormatting /></button>

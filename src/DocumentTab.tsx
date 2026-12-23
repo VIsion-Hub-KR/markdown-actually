@@ -661,13 +661,13 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
           <button className="button proposal-start" disabled={busy || dirty || !!sharedInfo} {...hoverTip(sharedInfo ? '같은 문서의 다른 창을 닫고 시작하세요.' : '원본을 유지한 채 수정하기', '', busy || dirty || !!sharedInfo)} onClick={() => setPrompt('start')}>드래프트 시작</button>}
         {reviewing && <div className="review-nav" role="group" aria-label="수정한 화면 이동">
           <span>수정 {reviewStop && <span className="review-stop" role="status">{reviewStop.index}/{reviewStop.total}</span>}</span>
-          <button aria-label="이전 수정 화면으로 이동" onClick={() => moveReview(-1)} aria-keyshortcuts={ariaShortcut('Meta+D')} {...hoverTip('이전 수정 화면으로 이동', '⌘D')}><ArrowUp size={15} /></button>
-          <button aria-label="다음 수정 화면으로 이동" onClick={() => moveReview(1)} aria-keyshortcuts={ariaShortcut('Meta+F')} {...hoverTip('다음 수정 화면으로 이동', '⌘F')}><ArrowDown size={15} /></button>
+          <button aria-label="이전 수정 화면으로 이동" onClick={() => moveReview(-1)} aria-keyshortcuts={ariaShortcut('Meta+G')} {...hoverTip('이전 수정 화면으로 이동', '⌘G')}><ArrowUp size={15} /></button>
+          <button aria-label="다음 수정 화면으로 이동" onClick={() => moveReview(1)} aria-keyshortcuts={ariaShortcut('Meta+B')} {...hoverTip('다음 수정 화면으로 이동', '⌘B')}><ArrowDown size={15} /></button>
         </div>}
       </div>
       <div className="toolbar-end">
         {session && <button className="icon-button" aria-label="페이지 전체 복사" {...hoverTip('페이지 전체 복사', '', !pageCopyReady)} disabled={!pageCopyReady} onClick={copyPage}><ClipboardCopy size={18} /></button>}
-        {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', reviewing ? '⌘⇧F' : '⌘F')} onClick={find}><Search size={18} /></button>}
+        {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', '⌘F')} onClick={find}><Search size={18} /></button>}
         {session && <button className="icon-button" aria-label="같은 문서 새 창" {...hoverTip('같은 문서 새 창', '', busy || !!proposal || !isNative())} disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
         {session && <button className="icon-button" aria-label="새로고침" {...hoverTip('새로고침', '⌘R', busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current))} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} {...hoverTip('목차')} aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}

@@ -377,7 +377,7 @@ describe('next changed screen in a draft', () => {
   const up = () => nav().querySelectorAll('button')[0], button = () => nav().querySelectorAll('button')[1];
   const at = () => [scroll.scrollTop, nav().querySelector('.review-stop')!.textContent!];
   const press = async (init: KeyboardEventInit = {}) => {
-    const event = new KeyboardEvent('keydown', { key: 'ㄹ', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true, ...init });
+    const event = new KeyboardEvent('keydown', { key: 'ㅠ', code: 'KeyB', metaKey: true, bubbles: true, cancelable: true, ...init });
     await act(async () => { doc().dispatchEvent(event); });
     return event.defaultPrevented;
   };
@@ -407,31 +407,29 @@ describe('next changed screen in a draft', () => {
     expect(dirty()).toBe(false);
   });
 
-  it('⌘F goes down and ⌘D up with a Korean layout, without finding or duplicating; outside a draft both keep their meaning', async () => {
+  it('⌘G goes up and ⌘B down with a Korean layout, without bold; ⌘F still finds, and outside a draft ⌘B is bold again', async () => {
     const before = Array.from({ length: 20 }, (_, i) => line(i));
     await open(before, before.map((text, i) => i === 12 ? `${text} 새로` : text));
     await press({ repeat: true }); await press({ isComposing: true });
     expect(scroll.scrollTop).toBe(0);
+    await act(async () => { window.getSelection()!.selectAllChildren(doc().querySelector('.nb-content')!); document.dispatchEvent(new Event('selectionchange')); });
     expect(await press()).toBe(true);
     expect(scroll.scrollTop).toBe(1110);
-    const text = doc().textContent;
     scroll.scrollTop = 1400;
-    expect(await press({ key: 'ㅇ', code: 'KeyD' })).toBe(true);
+    expect(await press({ key: 'ㅎ', code: 'KeyG' })).toBe(true);
     expect(scroll.scrollTop).toBe(1110);
+    expect(doc().querySelector('strong, b')).toBeNull();
+    expect([up(), button()].map(item => item.getAttribute('data-tip-keys'))).toEqual(['⌘G', '⌘B']);
     expect(host.querySelector('.find-bar')).toBeNull();
-    expect(host.querySelector('[aria-label="찾기"]')!.getAttribute('data-tip-keys')).toBe('⌘⇧F');
-    expect(await press({ key: 'f', shiftKey: true })).toBe(true);
+    expect(await press({ key: 'f', code: 'KeyF' })).toBe(true);
     expect(host.querySelector('.find-bar')).toBeTruthy();
-    expect(doc().textContent).toBe(text);
+    expect(scroll.scrollTop).toBe(1110);
     vi.restoreAllMocks();
     mock.saveDocument.mockResolvedValueOnce(file);
     await menu('toggle-edit');
     expect(nav()).toBeNull();
-    await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="검색 닫기"]')!.click(); });
-    expect(host.querySelector('.find-bar')).toBeNull();
-    expect(await press({ key: 'f' })).toBe(true);
-    expect(host.querySelector('.find-bar')).toBeTruthy();
-    expect(host.querySelector('[aria-label="찾기"]')!.getAttribute('data-tip-keys')).toBe('⌘F');
+    expect(await press({ key: 'g', code: 'KeyG' })).toBe(false);
+    expect(await press()).toBe(false);
   });
 
   it('opens a closed toggle that hides a change, without marking the document as edited', async () => {

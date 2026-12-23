@@ -49,7 +49,6 @@ export function notionKeymap(schema: Schema = notionSchema, hooks: NotionKeymapH
     ArrowUp: chainCommands(moveBlockSelection(-1), cellArrow(-1)),
     ArrowDown: chainCommands(moveBlockSelection(1), cellArrow(1)),
     'Mod-d': duplicateBlocks,
-    'Mod-Shift-d': duplicateBlocks, // for drafts under review, where the app takes ⌘D
     'Mod-Shift-ArrowUp': moveBlockUp,
     'Mod-Shift-ArrowDown': moveBlockDown,
     'Mod-Enter': toggleBlockState,
