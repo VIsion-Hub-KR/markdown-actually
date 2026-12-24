@@ -175,6 +175,7 @@ export function TableControls({ bridge, frozen = false }: {
     };
     const onMove = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('.nb-sticky-table')) { onLeave(); return; } // the pinned header covers the row under the pointer
       pointer.current = { x: event.clientX, y: event.clientY, onControl: !!target?.closest('[data-nb-table-control]'), cell: target?.closest<HTMLTableCellElement>('td, th') ?? null };
       if (!target?.closest('.nb-table-resize')) setResizeHover(null);
       schedule(false);

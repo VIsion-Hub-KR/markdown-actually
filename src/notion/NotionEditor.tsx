@@ -9,6 +9,7 @@ import { parseNotionMarkdown } from './markdown';
 import { SlashMenu } from './ui/SlashMenu';
 import { BlockControls, openBlockMenu } from './ui/BlockControls';
 import { InlineMenus, useInlineMenus } from './ui/InlineMenus';
+import { StickyTableHeader } from './ui/StickyTableHeader';
 import './styles/editor.css';
 
 type Props = {
@@ -177,7 +178,7 @@ export function NotionEditor({ source, reviewBase, hideCodeShortcut, onChange, o
   >
     {title !== undefined && <h1 className="nb-page-title">{title}</h1>}
     <div ref={docRef} className="nb-doc" />
-    <div className="nb-overlay"><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} hideCodeShortcut={hideCodeShortcut} hideBoldShortcut={reviewBase !== undefined} /></div>
+    <div className="nb-overlay"><StickyTableHeader bridge={bridge} /><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} hideCodeShortcut={hideCodeShortcut} hideBoldShortcut={reviewBase !== undefined} /></div>
     {toast && <div key={toast.id} className="nb-toast" role="status" aria-live="assertive">{toast.text}</div>}
   </div>;
 }
