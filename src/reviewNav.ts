@@ -39,7 +39,7 @@ function closedToggles(mark: Element, scroll: Element): HTMLElement[] {
 export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewStop | null {
   const measure = () => {
     const origin = scroll.getBoundingClientRect().top - scroll.scrollTop;
-    return Array.from(scroll.querySelectorAll<HTMLElement>(MARK), mark => {
+    return Array.from(scroll.querySelectorAll<HTMLElement>(MARK)).filter(mark => !mark.closest('.nb-overlay')).map(mark => { // not the pinned copy of a table header
       const closed = closedToggles(mark, scroll);
       return { closed, top: (closed[0] ?? mark).getBoundingClientRect().top - origin };
     });

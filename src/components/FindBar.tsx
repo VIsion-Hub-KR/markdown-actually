@@ -35,7 +35,8 @@ export function FindBar({ open, documentKey, onClose }: Props) {
     refresh();
     let frame = 0;
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(refresh); };
-    const observer = new MutationObserver(schedule);
+    // The overlay (menus, the pinned table header) is not document text: a redraw there must not scroll back to the match.
+    const observer = new MutationObserver(records => { if (records.some(({ target }) => !(target instanceof Element ? target : target.parentElement)?.closest('.nb-overlay'))) schedule(); });
     observer.observe(scope, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden', 'data-open'] }); // data-open: Notion toggles
     scope.addEventListener('input', schedule);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); scope.removeEventListener('input', schedule); };
