@@ -1,11 +1,11 @@
 /** Slides a scrolled area to a place, starting slowly and coming to rest softly, so the reader sees which way and how far it went. */
 
-/** Speeds up for the first 30% of the time and slows down for the rest; TURN is the way covered when the two meet at one speed. */
-const SPEED_UP = .3, TURN = 4 * SPEED_UP / (3 * (1 - SPEED_UP) + 4 * SPEED_UP);
+/** Speeds up for the first 20% of the time and slows down for the rest; TURN is the way covered when the two meet at one speed. */
+const SPEED_UP = .2, TURN = 4 * SPEED_UP / (3 * (1 - SPEED_UP) + 4 * SPEED_UP);
 const ease = (t: number) => t < SPEED_UP ? TURN * (t / SPEED_UP) ** 3 : 1 - (1 - TURN) * ((1 - t) / (1 - SPEED_UP)) ** 4;
 
 /** A longer way takes a little longer, but never long enough to wait for. */
-export const slideMs = (distance: number) => Math.min(1000, 350 + 11 * Math.sqrt(distance));
+export const slideMs = (distance: number) => Math.min(1500, 500 + 14 * Math.sqrt(distance));
 
 const running = new WeakMap<HTMLElement, () => void>();
 

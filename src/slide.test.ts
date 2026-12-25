@@ -27,7 +27,7 @@ describe('slideTo', () => {
     expect(seen.at(-1)).toBe(to);
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
     const fastest = Math.max(...steps), peak = steps.indexOf(fastest) / steps.length;
-    expect(peak).toBeGreaterThan(.2); expect(peak).toBeLessThan(.4);
+    expect(peak).toBeGreaterThan(.1); expect(peak).toBeLessThan(.3);
     expect(steps[2]).toBeLessThan(fastest / 5);
     // The last third of the time covers only the last few percent of the way.
     expect(Math.abs(to - seen[Math.round(seen.length * 2 / 3)]) / Math.abs(to - from)).toBeLessThan(.05);
@@ -38,7 +38,8 @@ describe('slideTo', () => {
   it('takes a little longer for a longer way, within limits', () => {
     expect(slideMs(100)).toBeLessThan(slideMs(1000));
     expect(slideMs(0)).toBeGreaterThanOrEqual(200);
-    expect(slideMs(1e6)).toBeLessThanOrEqual(1000);
+    expect(slideMs(1e6)).toBeGreaterThan(1200);
+    expect(slideMs(1e6)).toBeLessThanOrEqual(1500);
   });
 
   it('stops at the end of the page, and arrives at once when already there', () => {
