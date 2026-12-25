@@ -73,6 +73,8 @@ export type WindowShell = {
   recentFiles: RecentFile[]; hasMoreRecentFiles: boolean; showMoreRecentFiles: () => void;
   missingPaths: ReadonlySet<string>; forgetRecent: (path: string) => void; rememberRecent: (file: RecentFile) => void;
   sidebarOpen: boolean; toggleSidebar: () => void;
+  /** Headings kept at the top of the outline shown as one row, in every tab. */
+  outlineFolded: boolean; foldOutline: (folded: boolean) => void;
   panelWidths: { sidebar: number; outline: number }; resizePanel: (panel: 'sidebar' | 'outline', width: number | null, done: boolean) => void;
   openPaths: (paths: string[]) => Promise<void>; open: () => Promise<void>; newDocument: () => void;
 };
@@ -742,7 +744,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {/* Pressing it keeps the focus, so the caret stays in the editor. */}
       {scrolledDown && <div className="scroll-top-corner"><button className="scroll-top" aria-label="맨 위로 이동" aria-keyshortcuts={ariaShortcut('Meta+Shift+G')} {...hoverTip('맨 위로 이동', '⌘⇧G')} onMouseDown={event => event.preventDefault()} onClick={() => scrollToEnd(-1)}><ArrowUpToLine size={18} /></button></div>}
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
-      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <OutlineList headings={headings} onPick={showHeading} /> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
+      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <OutlineList headings={headings} onPick={showHeading} folded={shell.outlineFolded} onFold={shell.foldOutline} /> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
     <footer className="status-bar">
       <span className="status-left">

@@ -43,6 +43,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => preference<'open' | 'closed'>('markdown:sidebar', 'open') !== 'closed');
   // Side panel widths (px), shared by the tabs and kept across launches.
   const [panelWidths, setPanelWidths] = useState(() => ({ sidebar: storedWidth('markdown:sidebar-width', PANEL_DEFAULTS.sidebar), outline: storedWidth('markdown:outline-width', PANEL_DEFAULTS.outline) }));
+  const [outlineFolded, setOutlineFolded] = useState(() => preference<'open' | 'folded'>('markdown:outline-pins', 'open') === 'folded');
   const [missingPaths, setMissingPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [focusCount, setFocusCount] = useState(0);
   const [dragging, setDragging] = useState<StripDrag | null>(null);
@@ -405,8 +406,12 @@ export default function App() {
 
   const shell: WindowShell = useMemo(() => ({
     dark, toggleTheme: () => setTheme(dark ? 'light' : 'dark'), zoomPercent,
-    recentFiles: visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths,
+    recentFiles: visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded,
     showMoreRecentFiles: () => setRecentLimit(limit => limit + RECENT_PAGE_SIZE),
+    foldOutline: folded => {
+      setOutlineFolded(folded);
+      try { localStorage.setItem('markdown:outline-pins', folded ? 'folded' : 'open'); } catch { /* Preference is optional. */ }
+    },
     resizePanel: (panel, width, done) => {
       const value = width ?? PANEL_DEFAULTS[panel];
       setPanelWidths(previous => ({ ...previous, [panel]: value }));
@@ -416,7 +421,7 @@ export default function App() {
     rememberRecent: (file: RecentFile) => setRecentFiles(rememberRecentFile(file)),
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),
-  }), [dark, zoomPercent, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths]);
+  }), [dark, zoomPercent, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded]);
 
   // One strip for the window, laid over every tab's reserved row, so a click or drag never remounts it.
   const tabBar = <TabBar
