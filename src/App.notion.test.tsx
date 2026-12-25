@@ -239,7 +239,7 @@ describe('App with the Notion editor', () => {
     await act(async () => { items[1].click(); });
     const target = document.getElementById('접는-제목')!;
     expect(target.classList.contains('nb-block')).toBe(true);
-    expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     const link = (text: string) => act(async () => { Array.from(doc().querySelectorAll('a')).find(a => a.textContent === text)!.click(); });
     await link('웹');
     expect(mock.openExternal).toHaveBeenCalledWith('https://example.com');
@@ -347,6 +347,81 @@ describe('AI draft review', () => {
     expect(saved).not.toContain('<u>');
     expect(doc().getAttribute('contenteditable')).toBe('false');
     expect(doc().querySelector('.ai-change')).toBeNull();
+  });
+});
+
+describe('outline while editing', () => {
+  const toggleOutline = () => act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+  const items = () => Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button'));
+  const draft = { ...file, content: '## 일정\n\n발표는 금요일입니다.\n\n### 장소\n\n본문\n', reviewBase: '## 일정\n\n발표는 수요일입니다.\n' };
+
+  it('lists the headings of a draft, which opens in edit mode, and scrolls to the picked one without taking the focus', async () => {
+    mock.openPath.mockResolvedValueOnce(draft);
+    await act(async () => { root.render(<App />); });
+    expect(doc().getAttribute('contenteditable')).toBe('true');
+    await toggleOutline();
+    expect(items().map(item => item.textContent)).toEqual(['일정', '장소']);
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    items()[1].dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    await act(async () => { items()[1].click(); });
+    const target = document.getElementById('장소')!;
+    expect(doc().contains(target)).toBe(true);
+    expect(vi.mocked(target.scrollIntoView).mock.contexts.at(-1)).toBe(target);
+    expect(dirty()).toBe(false);
+  });
+
+  it('stays filled when an ordinary document goes from reading to editing and back, and follows an edited heading', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...file, content: '## 일정\n\n본문\n' });
+    await act(async () => { root.render(<App />); });
+    await toggleOutline();
+    expect(items().map(item => item.textContent)).toEqual(['일정']);
+    await menu('toggle-edit');
+    expect(doc().getAttribute('contenteditable')).toBe('true');
+    expect(items().map(item => item.textContent)).toEqual(['일정']);
+    await act(async () => { doc().dispatchEvent(new KeyboardEvent('keydown', { key: '새', bubbles: true })); doc().querySelector('.nb-heading')!.firstChild!.textContent = '새 일정'; await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(items().map(item => item.textContent)).toEqual(['새 일정']);
+    mock.saveDocument.mockImplementationOnce(async (_, content) => ({ ...file, content, revision: 'r2' }));
+    await menu('toggle-edit');
+    expect(doc().getAttribute('contenteditable')).toBe('false');
+    expect(items().map(item => item.textContent)).toEqual(['새 일정']);
+  });
+
+  it('flashes the picked section, from its heading to the next heading, without touching the document', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...draft, content: '## 일정\n\n본문 1\n\n본문 2\n\n### 장소\n\n- 목록\n' });
+    await act(async () => { root.render(<App />); });
+    await toggleOutline();
+    const scroll = host.querySelector<HTMLElement>('.document-scroll')!;
+    // jsdom has no layout: each top-level block is 100px tall and 700px wide, and the page starts at (50, 40).
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this === scroll) return { top: 40, left: 50 } as DOMRect;
+      const index = Array.from(doc().children).indexOf(this), top = 40 + index * 100;
+      return (index < 0 ? { height: 0 } : { top, bottom: top + 100, left: 150, right: 850, height: 100 }) as DOMRect;
+    });
+    const flash = () => host.querySelector<HTMLElement>('.section-flash');
+    const place = () => { const { top, left, width, height } = flash()!.style; return [top, left, width, height]; };
+    const before = doc().innerHTML;
+    await act(async () => { items()[0].click(); });
+    expect(place()).toEqual(['-4px', '92px', '716px', '308px']); // heading and two paragraphs, not the next heading
+    expect(doc().contains(flash())).toBe(false);
+    await act(async () => { items()[1].click(); });
+    expect(place()).toEqual(['296px', '92px', '716px', '208px']);
+    expect(doc().innerHTML).toBe(before);
+    expect(dirty()).toBe(false);
+    await act(async () => { flash()!.dispatchEvent(new Event('animationend', { bubbles: true })); });
+    expect(flash()).toBeNull();
+    rects.mockRestore();
+  });
+
+  it('says why it is empty: no headings in the document, or the Markdown source is being edited', async () => {
+    mock.openPath.mockResolvedValueOnce({ ...draft, content: '본문만\n' });
+    await act(async () => { root.render(<App />); });
+    await toggleOutline();
+    expect(host.querySelector('.outline-empty')?.textContent).toBe('제목을 추가하면 목차가 표시됩니다.');
+    await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="더 보기"]')!.click(); });
+    await act(async () => { Array.from(host.querySelectorAll<HTMLButtonElement>('.settings-menu button')).find(item => item.textContent!.includes('원문 편집'))!.click(); });
+    expect(host.querySelector('.source-editor')).toBeTruthy();
+    expect(host.querySelector('.outline-empty')?.textContent).toBe('원문 편집을 마치면 목차가 표시됩니다.');
   });
 });
 
