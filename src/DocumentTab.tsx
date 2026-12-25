@@ -4,6 +4,7 @@ import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalP
 import { FindBar } from './components/FindBar';
 import { hoverTip } from './components/HoverTip';
 import { ImageViewer, type ViewerImage } from './components/ImageViewer';
+import { OutlineList } from './components/OutlineList';
 import { PanelResizer } from './components/PanelResizer';
 import { applyUserEdit, editorText, isMarkdownPath, resolveLocalLink, richEditLimitations } from './markdown/document';
 import { writePlainClipboard } from './notion/clipboard/native';
@@ -575,9 +576,6 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     setViewer({ images: all.map(img => ({ src: img.getAttribute('src')!, caption: img.closest<HTMLElement>('.nb-image')?.dataset.caption ?? '' })), start });
     return true;
   }
-  // Outline levels read by size and weight: the document's top heading level is rank 0 (large, bold), then 1, then 2+.
-  const topLevel = headings.reduce((top, heading) => Math.min(top, heading.level), 6);
-  const outlineRank = (level: number) => Math.min(level - topLevel, 2);
   const toggleSidebar = shell.toggleSidebar;
   actionRef.current = {
     find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
@@ -740,7 +738,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {/* Pressing it keeps the focus, so the caret stays in the editor. */}
       {scrolledDown && <div className="scroll-top-corner"><button className="scroll-top" aria-label="맨 위로 이동" aria-keyshortcuts={ariaShortcut('Meta+Shift+G')} {...hoverTip('맨 위로 이동', '⌘⇧G')} onMouseDown={event => event.preventDefault()} onClick={() => scrollToEnd(-1)}><ArrowUpToLine size={18} /></button></div>}
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
-      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <nav>{headings.map(heading => <button key={heading.id} className={`outline-rank-${outlineRank(heading.level)}`} style={{ paddingLeft: `${10 + outlineRank(heading.level) * 14}px` }} onMouseDown={event => event.preventDefault()} onClick={() => showHeading(heading.id)}>{heading.text}</button>)}</nav> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
+      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <OutlineList headings={headings} onPick={showHeading} /> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
     <footer className="status-bar">
       <span className="status-left">
