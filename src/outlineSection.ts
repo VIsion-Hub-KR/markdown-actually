@@ -12,6 +12,13 @@ export function sectionBlocks(heading: Element): Element[] {
   return blocks;
 }
 
+/** Scroll position that shows the heading at the top, under its `scroll-margin-top`; null when it is not shown. */
+export function headingTop(heading: Element, scroll: HTMLElement): number | null {
+  const rect = heading.getBoundingClientRect();
+  if (!rect.height) return null;
+  return scroll.scrollTop + rect.top - scroll.getBoundingClientRect().top - (parseFloat(getComputedStyle(heading).scrollMarginTop) || 0);
+}
+
 /** Where that section is inside the scrolled content, or null when it is not shown (inside a closed toggle). */
 export function sectionBox(heading: Element, scroll: HTMLElement): SectionBox | null {
   const rects = sectionBlocks(heading).map(block => block.getBoundingClientRect()).filter(rect => rect.height > 0);
