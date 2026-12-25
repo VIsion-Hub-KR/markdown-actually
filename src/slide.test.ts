@@ -5,7 +5,7 @@ let area: HTMLElement, frames: FrameRequestCallback[], now: number;
 /** Runs the waiting frames `ms` later. */
 const frame = (ms: number) => { now += ms; const due = frames; frames = []; due.forEach(run => run(now)); };
 /** Positions seen at every 10 ms until nothing moves any more. */
-const play = () => { const seen = [area.scrollTop]; for (let i = 0; i < 200 && frames.length; i++) { frame(10); seen.push(area.scrollTop); } return seen; };
+const play = () => { const seen = [area.scrollTop]; for (let i = 0; i < 300 && frames.length; i++) { frame(10); seen.push(area.scrollTop); } return seen; };
 
 beforeEach(() => {
   frames = []; now = 1000;
@@ -27,7 +27,7 @@ describe('slideTo', () => {
     expect(seen.at(-1)).toBe(to);
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
     const fastest = Math.max(...steps), peak = steps.indexOf(fastest) / steps.length;
-    expect(peak).toBeGreaterThan(.1); expect(peak).toBeLessThan(.3);
+    expect(peak).toBeGreaterThan(.08); expect(peak).toBeLessThan(.2);
     expect(steps[2]).toBeLessThan(fastest / 5);
     // The last third of the time covers only the last few percent of the way.
     expect(Math.abs(to - seen[Math.round(seen.length * 2 / 3)]) / Math.abs(to - from)).toBeLessThan(.05);
@@ -38,8 +38,8 @@ describe('slideTo', () => {
   it('takes a little longer for a longer way, within limits', () => {
     expect(slideMs(100)).toBeLessThan(slideMs(1000));
     expect(slideMs(0)).toBeGreaterThanOrEqual(200);
-    expect(slideMs(1e6)).toBeGreaterThan(1200);
-    expect(slideMs(1e6)).toBeLessThanOrEqual(1500);
+    expect(slideMs(400)).toBeLessThan(1300);
+    expect(slideMs(1e6)).toBe(2300); // 0.3 s to speed up, 2 s to slow down
   });
 
   it('stops at the end of the page, and arrives at once when already there', () => {
@@ -49,6 +49,16 @@ describe('slideTo', () => {
     slideTo(area, () => 9999, arrived);
     expect(arrived).toHaveBeenCalledTimes(2);
     expect(frames).toHaveLength(0);
+  });
+
+  it('has arrived once less than a pixel is left, because the rest cannot be seen', () => {
+    area.scrollTop = 4000;
+    let left = NaN, at = 0;
+    slideTo(area, () => 500, () => { left = area.scrollTop - 500; at = now - 1000; });
+    play();
+    expect(left).toBeLessThan(1);
+    expect(at).toBeLessThan(slideMs(3500) - 150);
+    expect(area.scrollTop).toBe(500);
   });
 
   it('follows a target that moves on the way', () => {
