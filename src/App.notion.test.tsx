@@ -386,6 +386,33 @@ describe('headings kept at the top of the outline', () => {
     height.mockRestore();
   });
 
+  it('folds the kept headings into the current one, says how many are hidden, and remembers it', async () => {
+    const button = () => host.querySelector<HTMLButtonElement>('.outline-fold button');
+    const scrollPast = async (count: number) => {
+      const outline = host.querySelector<HTMLElement>('.outline')!;
+      outline.getBoundingClientRect = () => rect(100, 400);
+      pins().forEach((pin, index) => { pin.getBoundingClientRect = () => rect(index < count ? 100 + parseInt(pin.style.top) : 480); });
+      await act(async () => { outline.dispatchEvent(new Event('scroll')); });
+    };
+    const content = Array.from({ length: 5 }, (_, index) => `## 큰 ${index + 1}\n\n### 작은 ${index + 1}\n`).join('\n');
+    await open(content);
+    await scrollPast(1);
+    expect(button()).toBeNull(); // nothing to fold yet
+    await scrollPast(4);
+    expect(button()!.getAttribute('aria-label')).toBe('쌓인 제목 접기');
+    await act(async () => { button()!.click(); });
+    expect(pins().map(pin => pin.style.top)).toEqual(Array(5).fill('0px'));
+    expect(button()!.getAttribute('aria-label')).toBe('쌓인 제목 3개 펼치기');
+    expect(button()!.textContent).toBe('3');
+    await act(async () => { root.unmount(); }); root = createRoot(host);
+    await open(content);
+    expect(pins().map(pin => pin.style.top)).toEqual(Array(5).fill('0px'));
+    await scrollPast(2);
+    await act(async () => { button()!.click(); });
+    expect(pins().map(pin => pin.style.top)).toEqual(['0px', '36px', '72px', '108px', '144px']);
+    expect(button()!.textContent).toBe('');
+  });
+
   it('brings the rows under a picked heading back into view when they had scrolled away beneath it', async () => {
     await open('## 하나\n\n### 가\n\n## 둘\n\n### 나\n');
     const outline = host.querySelector<HTMLElement>('.outline')!, rows = Array.from(outline.querySelectorAll<HTMLButtonElement>('nav button'));
