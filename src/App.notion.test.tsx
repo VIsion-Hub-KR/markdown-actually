@@ -221,7 +221,7 @@ describe('App with the Notion editor', () => {
     expect(host.querySelectorAll('article .nb-heading').length).toBe(2);
   });
 
-  it('outline tells heading levels apart by size: the top level (heading 2) large and bold, then normal, then small', async () => {
+  it('outline tells heading levels apart: the top level (heading 2) large and bold, then normal, then the same size in gray', async () => {
     mock.openPath.mockResolvedValue({ ...file, content: '## 큰 제목\n\n### 중간 제목\n\n#### 작은 제목\n\n## 다음 큰 제목\n' });
     await act(async () => { root.render(<App />); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
