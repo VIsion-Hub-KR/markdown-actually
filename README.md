@@ -6,7 +6,7 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.25.(금) 오후 1:36"
+updated: "2026.12.25.(금) 오후 1:42"
 version: "0.3.13"
 ---
 
@@ -124,6 +124,12 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - **도중에 멈추기**: 이동하는 동안 스크롤하거나 클릭하거나 키를 누르면 그 자리에서 멈춥니다.
 - **쌓인 제목 2**: 위쪽에 쌓인 제목 2를 누르면 목차도 같은 방식으로 움직입니다.
 - **동작 줄이기**: 컴퓨터에서 동작 줄이기를 켜 두면 움직이지 않고 바로 이동합니다.
+
+### 더 노란 금빛 표시
+
+목차에서 제목을 누른 뒤 나오는 금빛 표시가 더 밝고 노란 금색으로 바뀝니다. 밝은 화면과 어두운 화면에서 같은 색을 씁니다.
+
+![금빛 표시를 바꾸기 전과 바꾼 뒤](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-114/compare.png)
 
 ### 목차 위쪽에 쌓인 제목 접기
 
