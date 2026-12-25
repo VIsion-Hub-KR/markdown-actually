@@ -1,6 +1,6 @@
 [package]
 name = "markdown-actually"
-version = "0.3.12"
+version = "0.3.13"
 description = "A local Markdown reading and editing app"
 authors = ["Vision Hub"]
 edition = "2021"
