@@ -6,7 +6,7 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.25.(금) 오후 1:11"
+updated: "2026.12.25.(금) 오후 1:22"
 version: "0.3.13"
 ---
 
@@ -117,9 +117,9 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 
 목차에서 제목을 누르면 문서가 위나 아래로 미끄러지듯 이동합니다. 천천히 출발하고 더 천천히 멈춥니다.
 
-![제목을 누른 뒤 문서가 움직이는 모습](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-106/slide.png)
+![제목을 누른 뒤 문서가 움직이는 모습](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-108/slide.png)
 
-- **걸리는 시간**: 가까운 제목은 0.6초쯤, 먼 제목은 길어도 1초입니다. 그중 70%를 속도를 줄이는 데 씁니다.
+- **걸리는 시간**: 가까운 제목은 0.8초쯤, 먼 제목은 길어도 1.5초입니다. 그중 80%를 속도를 줄이는 데 씁니다.
 - **금빛 표시**: 도착한 다음에 나타납니다.
 - **도중에 멈추기**: 이동하는 동안 스크롤하거나 클릭하거나 키를 누르면 그 자리에서 멈춥니다.
 - **쌓인 제목 2**: 위쪽에 쌓인 제목 2를 누르면 목차도 같은 방식으로 움직입니다.
