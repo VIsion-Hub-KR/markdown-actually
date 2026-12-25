@@ -6,7 +6,7 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.25.(금) 오전 9:56"
+updated: "2026.12.25.(금) 오전 10:34"
 version: "0.3.13"
 ---
 
@@ -25,7 +25,7 @@ version: "0.3.13"
 
 - 마크다움은 Mac·Windows용 Markdown 편집기입니다.
 - 긴 표의 제목 행이 화면 맨 위에 고정되고, 버튼으로 문서 맨 위로 이동합니다.
-- 편집·드래프트에서도 목차를 쓰고, 누른 부분을 금빛으로 표시합니다.
+- 편집·드래프트에서도 목차를 씁니다. 목차를 내려도 제목 2가 위쪽에 남고, 누른 부분은 금빛으로 표시됩니다.
 </callout>
 
 ## 마크다움 소개
@@ -143,6 +143,10 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - **글자 크기와 색**: 목차 글자를 1px씩 키우고, 제목 4를 제목 3과 같은 크기로 맞췄습니다. 제목 4는 전보다 조금 짙은 회색입니다.
 - **목차가 나오지 않는 화면**: Markdown 원문을 편집하는 동안에는 나오지 않습니다.
 - **닫힌 토글**: 닫힌 토글 안에 있는 제목은 토글을 연 다음 누릅니다.
+
+목차를 내리면 제목 2가 위쪽에 이렇게 쌓입니다.
+
+![목차를 내리면 제목 2가 쌓이는 모습](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-102/pin.png)
 
 [Mac용 0.3.13](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.13) · [Windows용 0.3.13](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.13-windows)
 
@@ -432,6 +436,7 @@ npx tauri build
 
 - 긴 표의 제목 행이 고정되는 조건과 맨 위로 이동 버튼의 사용 방법을 추가했습니다.
 - 편집 화면과 드래프트에서 목차를 쓰는 방법과 누른 부분의 금빛 표시를 추가했습니다.
+- 목차의 제목 2 고정, 글자 크기와 제목 4 색의 변경을 추가했습니다.
 </toggle>
 
 <toggle>
