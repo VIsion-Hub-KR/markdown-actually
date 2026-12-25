@@ -57,6 +57,12 @@ afterEach(async () => { await act(async () => { root.unmount(); }); host.remove(
 const doc = () => host.querySelector<HTMLElement>('.nb-doc')!;
 const menu = (payload: string) => act(async () => { mock.menuListener?.({ payload }); });
 const dirty = () => !!host.querySelector('[aria-label="저장하지 않은 변경 사항"]');
+/** jsdom neither scrolls nor draws: `area` really scrolls here, and each frame comes 100 ms after the one before. */
+const slideFrames = (area: HTMLElement) => {
+  let time = 0;
+  window.requestAnimationFrame = callback => { callback(time += 100); return 0; };
+  area.scrollTo = vi.fn((options: ScrollToOptions) => { area.scrollTop = options.top!; }) as never;
+};
 const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
 
 describe('App with the Notion editor', () => {
@@ -239,7 +245,6 @@ describe('App with the Notion editor', () => {
     await act(async () => { items[1].click(); });
     const target = document.getElementById('접는-제목')!;
     expect(target.classList.contains('nb-block')).toBe(true);
-    expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     const link = (text: string) => act(async () => { Array.from(doc().querySelectorAll('a')).find(a => a.textContent === text)!.click(); });
     await link('웹');
     expect(mock.openExternal).toHaveBeenCalledWith('https://example.com');
@@ -387,6 +392,8 @@ describe('headings kept at the top of the outline', () => {
     outline.getBoundingClientRect = () => rect(100, 400);
     rows[3].getBoundingClientRect = () => rect(120); // hidden behind the two kept rows, which end at 172
     outline.scrollTop = 300;
+    Object.defineProperty(outline, 'scrollHeight', { value: 2000 });
+    slideFrames(outline);
     await act(async () => { rows[2].click(); });
     expect(outline.scrollTop).toBe(248);
     rows[3].getBoundingClientRect = () => rect(260); // already visible
@@ -400,7 +407,7 @@ describe('outline while editing', () => {
   const items = () => Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button'));
   const draft = { ...file, content: '## 일정\n\n발표는 금요일입니다.\n\n### 장소\n\n본문\n', reviewBase: '## 일정\n\n발표는 수요일입니다.\n' };
 
-  it('lists the headings of a draft, which opens in edit mode, and scrolls to the picked one without taking the focus', async () => {
+  it('lists the headings of a draft, which opens in edit mode, and slides to the picked one without taking the focus', async () => {
     mock.openPath.mockResolvedValueOnce(draft);
     await act(async () => { root.render(<App />); });
     expect(doc().getAttribute('contenteditable')).toBe('true');
@@ -409,10 +416,14 @@ describe('outline while editing', () => {
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     items()[1].dispatchEvent(press);
     expect(press.defaultPrevented).toBe(true);
-    await act(async () => { items()[1].click(); });
-    const target = document.getElementById('장소')!;
+    const target = document.getElementById('장소')!, scroll = host.querySelector<HTMLElement>('.document-scroll')!;
     expect(doc().contains(target)).toBe(true);
-    expect(vi.mocked(target.scrollIntoView).mock.contexts.at(-1)).toBe(target);
+    Object.defineProperty(scroll, 'scrollHeight', { value: 5000 });
+    target.getBoundingClientRect = () => ({ top: 900 - scroll.scrollTop, bottom: 940 - scroll.scrollTop, left: 0, right: 700, height: 40 }) as DOMRect;
+    slideFrames(scroll);
+    await act(async () => { items()[1].click(); });
+    expect(scroll.scrollTop).toBe(900);
+    expect(vi.mocked(scroll.scrollTo).mock.calls.length).toBeGreaterThan(3);
     expect(dirty()).toBe(false);
   });
 

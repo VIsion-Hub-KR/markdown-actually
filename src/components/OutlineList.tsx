@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentHeading } from '../notion/editor/headingAnchors';
+import { slideTo } from '../slide';
 
 /** Heading 2 rows stay at the top of the panel as it scrolls, one under another. Same height as `.outline-pin` in styles.css. */
 const PIN_HEIGHT = 36;
@@ -40,7 +41,8 @@ export function OutlineList({ headings, onPick }: { headings: DocumentHeading[];
         if (top === null || !panel || !next) return;
         // A kept heading's own rows may have scrolled away beneath it: bring them back under it.
         const hidden = panel.getBoundingClientRect().top + top + PIN_HEIGHT - next.getBoundingClientRect().top;
-        if (hidden > 0) panel.scrollTop -= hidden;
+        const back = panel.scrollTop - hidden;
+        if (hidden > 0) slideTo(panel, () => back);
       }}>{heading.text}</button>;
   })}</nav>;
 }

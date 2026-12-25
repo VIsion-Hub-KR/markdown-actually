@@ -10,11 +10,12 @@ import { applyUserEdit, editorText, isMarkdownPath, resolveLocalLink, richEditLi
 import { writePlainClipboard } from './notion/clipboard/native';
 import type { DocumentHeading } from './notion/editor/headingAnchors';
 import { EXAMPLE_MARKDOWN } from './fixtures/example';
-import { sectionBox, type SectionBox } from './outlineSection';
+import { headingTop, sectionBox, type SectionBox } from './outlineSection';
 import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument } from './native';
 import * as native from './native';
 import { showReviewStop, type ReviewStop } from './reviewNav';
 import type { SharedSnapshot } from './shared';
+import { slideTo } from './slide';
 import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
 import type { TabInfo, TabSeed } from './tabs';
 import { ariaShortcut, isWindows, shortcutText } from './platform';
@@ -157,7 +158,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   };
   const [flash, setFlash] = useState<{ key: number; page: string; box: SectionBox } | null>(null);
   /**
-   * Picked in the outline: jump there at once and flash its section, so the eye finds it without comparing titles.
+   * Picked in the outline: slide there, then flash its section, so the eye finds it without comparing titles.
    * The flash is drawn over the page, not on the blocks (the editor would read a changed block as an edit).
    * The caret stays where it is (the outline buttons keep the focus in the editor).
    */
@@ -165,10 +166,13 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     const scroll = scrollRef.current;
     const heading = Array.from(scroll?.querySelectorAll('[id]') ?? []).find(element => element.id === id);
     if (!scroll || !heading || !session) return;
-    heading.scrollIntoView({ behavior: 'instant', block: 'start' });
     setReviewStop(null); // no longer at a stop
-    const box = sectionBox(heading, scroll);
-    setFlash(box && { key: Date.now() + Math.random(), page: `${session.key}-${mode}`, box });
+    setFlash(null);
+    const page = `${session.key}-${mode}`;
+    slideTo(scroll, () => headingTop(heading, scroll), () => {
+      const box = sectionBox(heading, scroll);
+      setFlash(box && { key: Date.now() + Math.random(), page, box });
+    });
   };
   // The "top" button shows once the document (or the source text field) is scrolled down.
   const [scrolledDown, setScrolledDown] = useState(false);
