@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => { area.remove(); vi.unstubAllGlobals(); });
 
 describe('slideTo', () => {
-  it.each([[0, 2000], [4000, 500]])('goes from %d to %d, starting and stopping slowly, never past or back', (from, to) => {
+  it.each([[0, 2000], [4000, 500]])('goes from %d to %d, starting slowly and stopping even more slowly, never past or back', (from, to) => {
     area.scrollTop = from;
     const arrived = vi.fn();
     slideTo(area, () => to, arrived);
@@ -27,8 +27,10 @@ describe('slideTo', () => {
     expect(seen.at(-1)).toBe(to);
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
     const fastest = Math.max(...steps), peak = steps.indexOf(fastest) / steps.length;
-    expect(peak).toBeGreaterThan(.35); expect(peak).toBeLessThan(.65);
-    expect(steps[2]).toBeLessThan(fastest / 5); expect(steps.at(-2)).toBeLessThan(fastest / 5);
+    expect(peak).toBeGreaterThan(.2); expect(peak).toBeLessThan(.4);
+    expect(steps[2]).toBeLessThan(fastest / 5);
+    // The last third of the time covers only the last few percent of the way.
+    expect(Math.abs(to - seen[Math.round(seen.length * 2 / 3)]) / Math.abs(to - from)).toBeLessThan(.05);
     expect(arrived).toHaveBeenCalledTimes(1);
     expect(vi.mocked(area.scrollTo).mock.calls.every(([options]) => (options as ScrollToOptions).behavior === 'instant')).toBe(true);
   });
@@ -36,7 +38,7 @@ describe('slideTo', () => {
   it('takes a little longer for a longer way, within limits', () => {
     expect(slideMs(100)).toBeLessThan(slideMs(1000));
     expect(slideMs(0)).toBeGreaterThanOrEqual(200);
-    expect(slideMs(1e6)).toBeLessThanOrEqual(700);
+    expect(slideMs(1e6)).toBeLessThanOrEqual(1000);
   });
 
   it('stops at the end of the page, and arrives at once when already there', () => {

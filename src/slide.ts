@@ -1,9 +1,11 @@
-/** Slides a scrolled area to a place, starting and stopping slowly, so the reader sees which way and how far it went. */
+/** Slides a scrolled area to a place, starting slowly and coming to rest softly, so the reader sees which way and how far it went. */
 
-const easeInOut = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+/** Speeds up for the first 30% of the time and slows down for the rest; TURN is the way covered when the two meet at one speed. */
+const SPEED_UP = .3, TURN = 4 * SPEED_UP / (3 * (1 - SPEED_UP) + 4 * SPEED_UP);
+const ease = (t: number) => t < SPEED_UP ? TURN * (t / SPEED_UP) ** 3 : 1 - (1 - TURN) * ((1 - t) / (1 - SPEED_UP)) ** 4;
 
 /** A longer way takes a little longer, but never long enough to wait for. */
-export const slideMs = (distance: number) => Math.min(700, 250 + 9 * Math.sqrt(distance));
+export const slideMs = (distance: number) => Math.min(1000, 350 + 11 * Math.sqrt(distance));
 
 const running = new WeakMap<HTMLElement, () => void>();
 
@@ -39,7 +41,7 @@ export function slideTo(area: HTMLElement, target: () => number | null, onArrive
     if (to === null || Math.abs(area.scrollTop - last) > 1) { stop(); return; }
     start ??= time;
     const progress = Math.min(1, (time - start) / duration);
-    put(from + (to - from) * easeInOut(progress));
+    put(from + (to - from) * ease(progress));
     last = area.scrollTop;
     if (progress < 1) requestAnimationFrame(step);
     else { stop(); onArrive?.(); }
