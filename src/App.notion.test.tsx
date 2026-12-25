@@ -226,7 +226,7 @@ describe('App with the Notion editor', () => {
     await act(async () => { root.render(<App />); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
     const items = Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button'));
-    expect(items.map(item => [item.textContent, item.className, item.style.paddingLeft])).toEqual([
+    expect(items.map(item => [item.textContent, item.classList[0], item.style.paddingLeft])).toEqual([
       ['큰 제목', 'outline-rank-0', '10px'], ['중간 제목', 'outline-rank-1', '24px'], ['작은 제목', 'outline-rank-2', '38px'], ['다음 큰 제목', 'outline-rank-0', '10px'],
     ]);
   });
@@ -347,6 +347,51 @@ describe('AI draft review', () => {
     expect(saved).not.toContain('<u>');
     expect(doc().getAttribute('contenteditable')).toBe('false');
     expect(doc().querySelector('.ai-change')).toBeNull();
+  });
+});
+
+describe('headings kept at the top of the outline', () => {
+  const toggleOutline = () => act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+  const pins = () => Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button.outline-pin'));
+  const open = async (content: string) => {
+    mock.openPath.mockResolvedValueOnce({ ...file, content });
+    await act(async () => { root.render(<App />); });
+    await toggleOutline();
+  };
+  const rect = (top: number, height = 36) => ({ top, bottom: top + height, left: 0, right: 200, width: 200, height, x: 0, y: top, toJSON() {} });
+
+  it('stacks heading 2 only, one row each, and puts the 11th and later ones in the 10th row', async () => {
+    await open(Array.from({ length: 12 }, (_, index) => `## 큰 ${index + 1}\n\n### 작은 ${index + 1}\n`).join('\n'));
+    expect(pins().map(pin => pin.textContent)).toEqual(Array.from({ length: 12 }, (_, index) => `큰 ${index + 1}`));
+    expect(pins().map(pin => pin.style.top)).toEqual([0, 36, 72, 108, 144, 180, 216, 252, 288, 324, 324, 324].map(top => `${top}px`));
+  });
+
+  it('pins heading 2 in a document that also has heading 1, and nothing in one without heading 2', async () => {
+    await open('# 책\n\n## 장\n\n### 절\n');
+    expect(pins().map(pin => pin.textContent)).toEqual(['장']);
+    await act(async () => { root.unmount(); }); root = createRoot(host);
+    await open('### 절\n\n#### 항\n');
+    expect(pins()).toEqual([]);
+  });
+
+  it('keeps fewer rows when the panel is short, so the list below stays readable', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('outline') ? 270 : 0; });
+    await open(Array.from({ length: 5 }, (_, index) => `## 큰 ${index + 1}\n`).join('\n'));
+    expect(pins().map(pin => pin.style.top)).toEqual(['0px', '36px', '72px', '72px', '72px']);
+    height.mockRestore();
+  });
+
+  it('brings the rows under a picked heading back into view when they had scrolled away beneath it', async () => {
+    await open('## 하나\n\n### 가\n\n## 둘\n\n### 나\n');
+    const outline = host.querySelector<HTMLElement>('.outline')!, rows = Array.from(outline.querySelectorAll<HTMLButtonElement>('nav button'));
+    outline.getBoundingClientRect = () => rect(100, 400);
+    rows[3].getBoundingClientRect = () => rect(120); // hidden behind the two kept rows, which end at 172
+    outline.scrollTop = 300;
+    await act(async () => { rows[2].click(); });
+    expect(outline.scrollTop).toBe(248);
+    rows[3].getBoundingClientRect = () => rect(260); // already visible
+    await act(async () => { rows[2].click(); });
+    expect(outline.scrollTop).toBe(248);
   });
 });
 
