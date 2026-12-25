@@ -14,7 +14,7 @@
   --surface-muted: #f4f4f1;
   --text: #2f302d;
   --secondary: #74766f;
-  --muted: #73776d;
+  --muted: #73776d; --outline-minor: #686c63;
   --line: #e8e8e2;
   --accent: #365f4e;
   --accent-hover: #294c3e;
@@ -32,7 +32,7 @@
 }
 :root[data-theme='dark'] {
   --page: #1d1f1e; --surface: #242725; --surface-hover: #303430; --surface-muted: #252825;
-  --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --line: #3e443c;
+  --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c;
   --accent: #a6c4ae; --accent-hover: #bed8c5; --accent-soft: #2b3b2f; --code: #292e29;
   --code-text: #e3b19a;
   --heading-h2-background: #403a25;
@@ -46,7 +46,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --page: #1d1f1e; --surface: #242725; --surface-hover: #303430; --surface-muted: #252825;
-    --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --line: #3e443c;
+    --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c;
     --accent: #a6c4ae; --accent-hover: #bed8c5; --accent-soft: #2b3b2f; --code: #292e29;
     --code-text: #e3b19a;
     --heading-h2-background: #403a25;
@@ -154,7 +154,7 @@ button svg { flex-shrink: 0; }
 .outline nav button.outline-rank-0 { font-size: 14px; font-weight: 600; color: var(--text); margin-top: 6px; }
 .outline nav button.outline-rank-0:first-child { margin-top: 0; }
 .outline nav button.outline-rank-1 { font-size: 13px; color: var(--text); }
-.outline nav button.outline-rank-2 { font-size: 13px; color: var(--muted); padding-top: 5px; padding-bottom: 5px; }
+.outline nav button.outline-rank-2 { font-size: 13px; color: var(--outline-minor); padding-top: 5px; padding-bottom: 5px; }
 .outline-empty { font-size: 12px; color: var(--muted); line-height: 1.7; padding: 0 12px; }
 .status-bar { height: 30px; flex-shrink: 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 10px; color: var(--muted); user-select: none; }
 .status-separator { margin: 0 9px; }
