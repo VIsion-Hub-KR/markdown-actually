@@ -402,10 +402,10 @@ describe('outline while editing', () => {
     const place = () => { const { top, left, width, height } = flash()!.style; return [top, left, width, height]; };
     const before = doc().innerHTML;
     await act(async () => { items()[0].click(); });
-    expect(place()).toEqual(['-4px', '92px', '716px', '308px']); // heading and two paragraphs, not the next heading
+    expect(place()).toEqual(['-6px', '86px', '728px', '312px']); // heading and two paragraphs, not the next heading
     expect(doc().contains(flash())).toBe(false);
     await act(async () => { items()[1].click(); });
-    expect(place()).toEqual(['296px', '92px', '716px', '208px']);
+    expect(place()).toEqual(['294px', '86px', '728px', '212px']);
     expect(doc().innerHTML).toBe(before);
     expect(dirty()).toBe(false);
     await act(async () => { flash()!.dispatchEvent(new Event('animationend', { bubbles: true })); });

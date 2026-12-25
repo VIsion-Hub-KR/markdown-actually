@@ -1,5 +1,5 @@
-/** Room around the section, so the flash does not touch the letters. */
-const PAD = { x: 8, y: 4 };
+/** Room around the section, so the glowing frame does not touch the letters. */
+const PAD = { x: 14, y: 6 };
 
 export type SectionBox = { top: number; left: number; width: number; height: number };
 
