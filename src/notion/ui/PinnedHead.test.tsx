@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,6 +58,25 @@ describe('title and metadata fixed at the top (#118)', () => {
     expect(has('data-head-stuck')).toBe(true);
     await scrollTo(0);
     expect(has('data-head-stuck')).toBe(false);
+  });
+
+  it('stays hidden with its page: a tab behind the one on screen must not cover it (#122)', async () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync('src/notion/styles/editor.css', 'utf8').split('\n').filter(line => line.includes('.nb-head-plate')).join('\n'); // vitest empties CSS imports
+    document.head.append(style);
+    try {
+      await open(FRONT + BODY);
+      const shown = () => {
+        let at: Element = frame().querySelector('.nb-head-plate > div')!;
+        while (getComputedStyle(at).visibility === 'inherit') at = at.parentElement!; // jsdom does not resolve the keyword
+        return getComputedStyle(at).visibility;
+      };
+      expect(shown()).toBe('hidden');
+      await scrollTo(REST);
+      expect(shown()).toBe('visible');
+      scroll.style.visibility = 'hidden'; // `.tab-page.inactive`
+      expect(shown()).toBe('hidden');
+    } finally { style.remove(); }
   });
 
   it('fixes the title alone when there is no metadata, and nothing without a title', async () => {
