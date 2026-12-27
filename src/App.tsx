@@ -419,6 +419,10 @@ export default function App() {
     },
     forgetRecent: path => setRecentFiles(forgetRecentFile(path)),
     rememberRecent: (file: RecentFile) => setRecentFiles(rememberRecentFile(file)),
+    renamed: (from, to) => {
+      setRecentFiles(forgetRecentFile(from));
+      closedPaths.current = closedPaths.current.map(path => path === from ? to : path); // ⌘⇧T
+    },
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),
   }), [dark, zoomPercent, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded]);

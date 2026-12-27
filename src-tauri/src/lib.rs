@@ -135,6 +135,17 @@ async fn save_document(
 }
 
 #[tauri::command]
+async fn rename_document(app: AppHandle, path: String, name: String) -> Result<document::Renamed, FileError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let result = state.documents.lock().map_err(|_| lock_error())?.rename(Path::new(&path), &name);
+        result
+    })
+    .await
+    .map_err(|_| lock_error())?
+}
+
+#[tauri::command]
 async fn trash_document(
     app: AppHandle,
     path: String,
@@ -566,6 +577,7 @@ pub fn run() {
             open_pending_review,
             change_proposal,
             save_document,
+            rename_document,
             trash_document,
             save_document_as,
             take_pending_paths,

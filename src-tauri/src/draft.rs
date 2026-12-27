@@ -18,6 +18,12 @@ fn slot(root: &Path, path: &Path) -> PathBuf {
     root.join(revision(path.as_os_str().as_encoded_bytes()))
 }
 
+/// Every file this module keeps for a document.
+pub(crate) fn files(root: &Path, path: &Path) -> [PathBuf; 2] {
+    let file = slot(root, path);
+    [file.with_extension("before"), file]
+}
+
 #[cfg(test)]
 pub(crate) fn root() -> Result<PathBuf, FileError> {
     thread_local! {
@@ -220,5 +226,23 @@ mod tests {
         transition(&file, "saved", "saved", true).unwrap();
         assert!(!file.exists());
         assert_eq!(fs::read_to_string(doc).unwrap(), "수정 2");
+    }
+
+    #[test]
+    fn a_registered_review_follows_a_renamed_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("review.md");
+        fs::write(&path, "처음").unwrap();
+        register(&root().unwrap(), "--ai-before", std::slice::from_ref(&path)).unwrap();
+        fs::write(&path, "수정").unwrap();
+        register(&root().unwrap(), "--ai-after", std::slice::from_ref(&path)).unwrap();
+        register(&root().unwrap(), "--ai-before", std::slice::from_ref(&path)).unwrap();
+        let mut docs = crate::document::DocumentStore::default();
+        let doc = docs.open(&path).unwrap();
+        let renamed = docs.rename(Path::new(&doc.path), "새 검토.md").unwrap();
+        let new = Path::new(&renamed.path);
+        assert!(!registered(Path::new(&doc.path)) && registered(new));
+        assert_eq!(docs.open(new).unwrap().review_base.as_deref(), Some("처음"));
+        assert!(slot(&root().unwrap(), new).with_extension("before").is_file());
     }
 }

@@ -12,6 +12,9 @@ vi.mock('./editor/createEditor', async importOriginal => {
   return { ...actual, createNotionEditor: (options: Parameters<typeof actual.createNotionEditor>[0]) => { const editor = actual.createNotionEditor(options); created.push(editor); return editor; } };
 });
 
+const resolveLocalImage = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('../native', async importOriginal => ({ ...await importOriginal<typeof import('../native')>(), resolveLocalImage }));
+
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
@@ -140,6 +143,17 @@ describe('NotionEditor (props of VisualEditor)', () => {
     expect(onChange.mock.calls[0][0]).toContain('# 제목X');
     root = createRoot(host);
   });
+  it('a picture added after the document got another path is looked up from there (#124)', async () => {
+    const props = { source: '글\n\n![](a.png)\n', title: '문서' };
+    const { editor } = await mount({ ...props, documentPath: '/docs/문서.md' });
+    expect(resolveLocalImage).toHaveBeenLastCalledWith('/docs/문서.md', 'a.png');
+    await mount({ ...props, documentPath: '/docs/새 제목.md' });
+    expect(created).toHaveLength(1);
+    const { view } = editor;
+    await act(async () => { view.dispatch(view.state.tr.insert(view.state.doc.content.size, view.state.doc.lastChild!)); });
+    expect(resolveLocalImage).toHaveBeenLastCalledWith('/docs/새 제목.md', 'a.png');
+  });
+
   it('editable prop switches the view to read-only and back', async () => {
     const onChange = vi.fn();
     await act(async () => { root.render(<NotionEditor source="글" onChange={onChange} onError={vi.fn()} editable={false} />); });

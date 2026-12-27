@@ -78,3 +78,19 @@ export function propertiesOpen(): boolean {
 export function setPropertiesOpen(open: boolean) {
   try { localStorage.setItem(OPEN_KEY, String(open)); } catch { /* storage blocked: the panel still toggles */ }
 }
+
+/** Plain YAML text that would not be read back as the same string. */
+const NEEDS_QUOTES = /^[\s\-?:,[\]{}#&*!|>'"%@`]|: |:$| #|^(?:true|false|yes|no|on|off|null|~)$|^[\d.+]*\d[\d.,:_+eTZ\s-]*$|^0[xo]/i;
+
+/** The frontmatter with `title` changed from `from` to `to`, quoted as before; null when its title is anything else. */
+export function replaceTitle(source: string, from: string, to: string): string | null {
+  const lines = source.split('\n');
+  const end = lines.findIndex((line, i) => i > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line));
+  const at = lines.findIndex((line, i) => i > 0 && i < end && /^title[ \t]*:/i.test(line));
+  const [, key, value, rest] = /^(title[ \t]*:[ \t]+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#].*?)([ \t]*(?:[ \t]#.*)?)$/i.exec(lines[at] ?? '') ?? [];
+  if (!value || scalar(value).normalize('NFC') !== from.normalize('NFC')) return null;
+  const quoted = value[0] === "'" ? `'${to.replace(/'/g, "''")}'`
+    : value[0] === '"' || NEEDS_QUOTES.test(to) ? `"${to.replace(/[\\"]/g, '\\$&')}"` : to;
+  lines[at] = key + quoted + rest;
+  return lines.join('\n');
+}
