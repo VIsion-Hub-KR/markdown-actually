@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FindBar } from '../../components/FindBar';
 import { NotionEditor } from '../NotionEditor';
+import { showReviewStop } from '../../reviewNav';
 import { headHeight } from './PinnedHead';
 
 // jsdom has no layout: the title is 39px high, the metadata 54px, every other block 40px; the page starts 36px above the title's place.
@@ -81,6 +82,24 @@ describe('title and metadata fixed at the top (#118)', () => {
     await scrollTo(100);
     expect(frame().querySelector('.ProseMirror .nb-head-plate')).toBeNull();
     expect(frame().querySelector('.nb-head-plate')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('a draft change under the fixed head counts as not on screen, and the jump lands below the head', async () => {
+    await open(FRONT + BODY);
+    const change = frame().querySelector('.nb-doc > .nb-block:last-child')!; // 150 + 40 * index down the page
+    const mark = document.createElement('span'); mark.className = 'ai-change'; mark.getBoundingClientRect = () => change.getBoundingClientRect();
+    frame().append(mark);
+    Object.defineProperty(scroll, 'scrollHeight', { value: 5000, configurable: true });
+    const at = change.getBoundingClientRect().top + scroll.scrollTop;
+    const moved = vi.fn(); scroll.scrollTo = moved as never;
+    await scrollTo(at - 50); // on the screen, but behind the title
+    expect(showReviewStop(scroll, -1)).toEqual({ index: 1, total: 1 });
+    expect(moved).toHaveBeenCalledTimes(1);
+    expect(at - moved.mock.calls[0][0].top).toBeGreaterThan(headHeight(frame()));
+    moved.mockClear();
+    await scrollTo(at - 200); // below the title
+    expect(showReviewStop(scroll, -1)).toEqual({ index: 1, total: 1 });
+    expect(moved).not.toHaveBeenCalled();
   });
 
   it('a search match in the fixed metadata does not move the document', async () => {
