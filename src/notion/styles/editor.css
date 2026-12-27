@@ -50,7 +50,7 @@
 .nb-editor[data-head-fixed] > .nb-doc > .nb-block:first-child .nb-props-rows { max-height: var(--nb-pin-rows); overflow-y: auto; }
 /* 글이 밑으로 지나갈 때만 가림판을 보이고 층을 나눔: 본문 위 표시(손잡이·선택·표 조작) 1 < 가림판 2 < 제목·메타데이터 3 < 메뉴 30 */
 .nb-editor[data-head-stuck] > .nb-head-plate { z-index: 2; }
-.nb-editor[data-head-stuck] > .nb-head-plate > div { visibility: visible; }
+.nb-editor[data-head-stuck] > .nb-head-plate > div { visibility: inherit; } /* visible이면 뒤에 숨긴 탭의 가림판이 앞 탭을 덮음(#122) */
 .nb-editor[data-head-stuck] > .nb-page-title,
 .nb-editor[data-head-stuck] > .nb-doc > .nb-block:first-child:has(> .nb-props) { z-index: 3; }
 .nb-editor[data-head-stuck] > .nb-overlay { z-index: auto; }
