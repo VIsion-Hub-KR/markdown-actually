@@ -42,6 +42,20 @@
 /* 파일 이름 제목: 본문 열 720 안, 글자 x 8(블록 6 + 글 상자 2), 제목1 크기, 배경 없음. 편집 영역 밖이라 저장되지 않는다. */
 .nb-page-title { max-width: 720px; margin: 0 auto; padding: 0 8px; font-size: 30px; line-height: 39px; font-weight: 600; color: var(--nb-text); overflow-wrap: break-word; word-break: break-word; }
 .nb-doc .ProseMirror-selectednode { outline: none; }
+/* 제목·메타데이터 고정(#118, ui/PinnedHead.tsx): 제자리에서 그대로 멈춤. 덮는 높이는 --nb-pin, 메타데이터가 멈추는 곳은 --nb-pin-under */
+.nb-head-plate { position: sticky; top: 16px; height: 0; }
+.nb-head-plate > div { position: absolute; top: -16px; left: calc(-1 * var(--nb-page-pad-x)); right: calc(-1 * var(--nb-page-pad-x)); height: var(--nb-pin, 0px); visibility: hidden; background: var(--nb-bg); border-bottom: 1px solid var(--nb-head-line); box-shadow: 0 4px 10px -6px rgb(0 0 0 / .18); }
+.nb-editor[data-head-fixed] > .nb-page-title { position: sticky; top: 16px; }
+.nb-editor[data-head-fixed] > .nb-doc > .nb-block:first-child:has(> .nb-props) { position: sticky; top: var(--nb-pin-under); }
+.nb-editor[data-head-fixed] > .nb-doc > .nb-block:first-child .nb-props-rows { max-height: var(--nb-pin-rows); overflow-y: auto; }
+/* 글이 밑으로 지나갈 때만 가림판을 보이고 층을 나눔: 본문 위 표시(손잡이·선택·표 조작) 1 < 가림판 2 < 제목·메타데이터 3 < 메뉴 30 */
+.nb-editor[data-head-stuck] > .nb-head-plate { z-index: 2; }
+.nb-editor[data-head-stuck] > .nb-head-plate > div { visibility: visible; }
+.nb-editor[data-head-stuck] > .nb-page-title,
+.nb-editor[data-head-stuck] > .nb-doc > .nb-block:first-child:has(> .nb-props) { z-index: 3; }
+.nb-editor[data-head-stuck] > .nb-overlay { z-index: auto; }
+.nb-editor[data-head-stuck] > .nb-overlay > * { z-index: 30; }
+.nb-editor[data-head-stuck] > .nb-overlay > :is(.nb-sticky-table, .nb-selection, .nb-marquee, .nb-handle, .nb-table-pill, .nb-table-selection, .nb-table-resize, .nb-table-range, .nb-table-range-handle, .nb-table-drop, .nb-table-bar) { z-index: 1; }
 .nb-doc.ProseMirror-hideselection *::selection { background: transparent; }
 .nb-doc.ProseMirror-hideselection { caret-color: transparent; }
 
@@ -632,7 +646,7 @@
 .nb-block[data-type='table'] :is(td, th):is([data-color='red_bg'], [data-cell-color='red_bg']) { background: var(--nb-red-block-bg); }
 /* 긴 표의 제목 행 고정(#90, ui/StickyTableHeader.tsx): 표와 높이가 같은 틀 안에서 제목 행 사본이 화면 위에 붙고, 마지막 행과 함께 밀려 나감 */
 .nb-overlay > .nb-sticky-table { pointer-events: none; }
-.nb-sticky-table-head { position: sticky; top: 0; overflow: hidden; -webkit-user-select: none; user-select: none; }
+.nb-sticky-table-head { position: sticky; top: var(--nb-pin, 0px); overflow: hidden; -webkit-user-select: none; user-select: none; }
 .nb-sticky-table-head > .nb-doc { max-width: none; padding: 0; font-size: var(--nb-fs); line-height: var(--nb-lh); color: var(--nb-text); font-family: var(--nb-font); }
 .nb-sticky-table-head .nb-block { margin: 0; padding: 0; }
 .nb-sticky-table-head .nb-block > .nb-content { margin: 0; padding: 0; overflow: visible; }

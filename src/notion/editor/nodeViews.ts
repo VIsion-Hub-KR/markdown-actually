@@ -460,13 +460,13 @@ function scrollParent(node: HTMLElement): HTMLElement {
   return (document.scrollingElement ?? document.documentElement) as HTMLElement;
 }
 
-/** Jump to a heading: instant scroll, heading 64px below the scroll area top, heading block selected (D7, 검수1 C06). */
+/** Jump to a heading: instant scroll, heading 64px below the scroll area top (or its own margin, under a fixed title), heading block selected (D7, 검수1 C06). */
 export function goToBlock(view: EditorView, pos: number) {
   const target = view.nodeDOM(pos) as HTMLElement | null;
   if (target) {
     const parent = scrollParent(target);
     const top = parent === document.scrollingElement || parent === document.documentElement ? 0 : parent.getBoundingClientRect().top;
-    parent.scrollTop += target.getBoundingClientRect().top - top - 64;
+    parent.scrollTop += target.getBoundingClientRect().top - top - (parseFloat(getComputedStyle(target).scrollMarginTop) || 64);
   }
   if (isBlock(view.state.doc.nodeAt(pos))) view.dispatch(view.state.tr.setSelection(BlockSelection.create(view.state.doc, [pos])));
 }

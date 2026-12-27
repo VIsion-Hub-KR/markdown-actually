@@ -1,3 +1,5 @@
+import { headHeight } from './notion/ui/PinnedHead';
+
 // The draft's up and down buttons move by screenful, not by sentence: changes that fit on one screen are one stop.
 const MARK = '.ai-change';
 const CLOSED = ".nb-content[data-open='false']";
@@ -44,7 +46,9 @@ export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewSt
       return { closed, top: (closed[0] ?? mark).getBoundingClientRect().top - origin };
     });
   };
-  const height = scroll.clientHeight, view = scroll.scrollTop;
+  // The fixed title and metadata cover the top: the screen starts below them.
+  const head = headHeight(scroll.querySelector<HTMLElement>('.nb-editor'));
+  const height = scroll.clientHeight - head, view = scroll.scrollTop + head;
   const atEnd = view + height >= scroll.scrollHeight - 1;
   const bottom = atEnd ? Infinity : view + headroom(height) + reach(height);
   let marks = measure();
@@ -75,7 +79,7 @@ export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewSt
   }
 
   const { top } = marks[target];
-  if (top < view || top > bottom) scroll.scrollTo({ top: Math.max(0, top - headroom(height)), behavior: 'instant' });
+  if (top < view || top > bottom) scroll.scrollTo({ top: Math.max(0, top - headroom(height) - head), behavior: 'instant' });
   const starts = stops();
   return { index: starts.filter(start => start <= target).length, total: starts.length };
 }
