@@ -61,8 +61,11 @@ export function FindBar({ open, documentKey, onClose }: Props) {
       const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 26;
       textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 2);
     } else if (active && scope && typeof active.getBoundingClientRect === 'function') {
+      // The fixed metadata is on screen at any scroll position: only its own list may have to move.
+      const row = active.startContainer.parentElement?.closest('.nb-editor[data-head-fixed] .nb-props-row');
       const rect = active.getBoundingClientRect(), bounds = scope.getBoundingClientRect();
-      if (rect.height) scope.scrollTo({ top: scope.scrollTop + rect.top - bounds.top - scope.clientHeight / 2 + rect.height / 2, behavior: 'instant' });
+      if (row) row.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      else if (rect.height) scope.scrollTo({ top: scope.scrollTop + rect.top - bounds.top - scope.clientHeight / 2 + rect.height / 2, behavior: 'instant' });
       if (!registry || !HighlightClass) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(active); }
     }
     return () => { registry?.delete('markdown-find'); registry?.delete('markdown-find-current'); };

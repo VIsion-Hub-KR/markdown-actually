@@ -15,7 +15,7 @@
   --text: #2f302d;
   --secondary: #74766f;
   --muted: #73776d; --outline-minor: #686c63;
-  --line: #e8e8e2;
+  --line: #e8e8e2; --strip: #dcded7; --tab: #e9eae5; --tab-line: #c3c6bc;
   --accent: #365f4e;
   --accent-hover: #294c3e;
   --accent-soft: #eaf0ec;
@@ -32,7 +32,7 @@
 }
 :root[data-theme='dark'] {
   --page: #1d1f1e; --surface: #242725; --surface-hover: #303430; --surface-muted: #252825;
-  --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c;
+  --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c; --strip: #121413; --tab: #252926; --tab-line: #49504a;
   --accent: #a6c4ae; --accent-hover: #bed8c5; --accent-soft: #2b3b2f; --code: #292e29;
   --code-text: #e3b19a;
   --heading-h2-background: #403a25;
@@ -46,7 +46,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --page: #1d1f1e; --surface: #242725; --surface-hover: #303430; --surface-muted: #252825;
-    --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c;
+    --text: #e1e4dd; --secondary: #a2a79d; --muted: #939b8d; --outline-minor: #9ea598; --line: #3e443c; --strip: #121413; --tab: #252926; --tab-line: #49504a;
     --accent: #a6c4ae; --accent-hover: #bed8c5; --accent-soft: #2b3b2f; --code: #292e29;
     --code-text: #e3b19a;
     --heading-h2-background: #403a25;
@@ -75,11 +75,13 @@ button svg { flex-shrink: 0; }
 .tab-host { position: relative; height: 100dvh; overflow: hidden; }
 .tab-page.inactive { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .tab-strip-space { height: 38px; flex-shrink: 0; }
-.tab-strip { position: absolute; top: 68px; left: 0; right: 0; z-index: 5; height: 38px; display: flex; align-items: flex-end; gap: 2px; padding: 0 12px; background: var(--surface-muted); border-bottom: 1px solid var(--line); user-select: none; overflow: hidden; }
-.tab { position: relative; display: flex; align-items: center; gap: 7px; flex: 0 1 220px; min-width: 64px; height: 31px; padding: 0 6px 0 11px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--secondary); font-size: 12px; cursor: default; touch-action: none; }
-.tab:hover { background: color-mix(in srgb, var(--page) 55%, transparent); }
-.tab.active { background: var(--page); color: var(--text); border-color: var(--line); height: 32px; margin-bottom: -1px; }
-.tab.dragging { z-index: 1; box-shadow: 0 2px 10px rgb(0 0 0 / .12); background: var(--page); color: var(--text); border-color: var(--line); }
+.tab-strip { position: absolute; top: 68px; left: 0; right: 0; z-index: 5; height: 38px; display: flex; align-items: flex-end; gap: 2px; padding: 0 12px; background: var(--strip); border-bottom: 1px solid var(--tab-line); user-select: none; overflow: hidden; }
+.tab { position: relative; display: flex; align-items: center; gap: 7px; flex: 0 1 220px; min-width: 64px; height: 31px; padding: 0 6px 0 11px; border: 1px solid var(--tab-line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--tab); color: var(--secondary); font-size: 12px; cursor: default; touch-action: none; }
+.tab:hover { background: color-mix(in srgb, var(--page) 60%, var(--tab)); color: var(--text); }
+/* 지금 보는 탭: 문서와 이어지는 바탕, 굵은 이름, 위쪽 강조 선 */
+.tab.active { background: var(--page); color: var(--text); font-weight: 600; height: 33px; margin-bottom: -1px; box-shadow: inset 0 3px 0 var(--accent); }
+.tab.active .tab-icon { color: var(--accent); opacity: 1; }
+.tab.dragging { z-index: 1; box-shadow: 0 2px 10px rgb(0 0 0 / .12); background: var(--page); color: var(--text); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-icon { flex-shrink: 0; opacity: .7; }
 .tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -132,7 +134,7 @@ button svg { flex-shrink: 0; }
    위 여백 52px + .nb-doc 위 16px = 이전 문서 화면의 첫 글 위치 68px. 제목 이동 위치는 스크롤 영역 위 64px(REA §17-2 A). */
 .notion-page { display: flex; flex-direction: column; min-height: 100%; }
 .notion-page > .nb-editor { flex: 1 0 auto; padding-top: 52px; }
-.notion-page .nb-block[id] { scroll-margin-top: 64px; }
+.notion-page .nb-block[id] { scroll-margin-top: calc(var(--nb-pin, 48px) + 16px); } /* 고정한 제목·메타데이터(#118) 아래 16px */
 /* Section picked in the outline: a gold frame that glows inward from its edges for a moment; the middle stays clear. */
 .section-flash {
   --gold: 255 205 0; --side: 48px; --end: min(34px, 40%);

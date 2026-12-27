@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { NotionBridge } from '../editor/bridge';
+import { headHeight, scrollArea } from './PinnedHead';
 
 // Header row of a long table, kept at the top of the scroll area while the table's rows pass under it (#90).
 // The table's own box scrolls sideways (overflow-x), so `position: sticky` cannot work on the real row. A copy of the row is
@@ -8,12 +9,6 @@ import type { NotionBridge } from '../editor/bridge';
 // The copy is display only: outside the document (never saved, copied or found by search) and not editable.
 
 type Pinned = { track: HTMLElement; page: HTMLElement; signature: string };
-
-/** Nearest box that scrolls the page up and down. The table's own box is inside the editor, so it is never met here. */
-function scrollArea(frame: HTMLElement): HTMLElement | null {
-  for (let up = frame.parentElement; up; up = up.parentElement) if (/(auto|scroll)/.test(getComputedStyle(up).overflowY)) return up;
-  return null;
-}
 
 /** Row `row` of `table` in shallow copies of its parents, so the same editor.css rules draw it. Cell sizes are fixed to the measured ones. */
 function copyRow(content: HTMLElement, table: HTMLTableElement, row: HTMLTableRowElement): HTMLElement {
@@ -44,8 +39,9 @@ export function StickyTableHeader({ bridge }: { bridge: NotionBridge | null }) {
     const area = scrollArea(frame);
     let pinned: Pinned | null = null, covered = 0, raf = 0;
 
-    /** The caret's row must not stop under the copy when the arrow keys scroll up. 5 = ProseMirror's own margin. */
-    const cover = (height: number) => {
+    /** The caret's row must not stop under the fixed title or the copy when the arrow keys scroll up. 5 = ProseMirror's own margin. */
+    const cover = (row: number) => {
+      const height = Math.ceil(headHeight(frame)) + row;
       if (height === covered || !bridge.view) return;
       covered = height;
       bridge.view.setProps({ scrollThreshold: { top: height, right: 0, bottom: 0, left: 0 }, scrollMargin: { top: height + 5, right: 5, bottom: 5, left: 5 } });
@@ -55,8 +51,9 @@ export function StickyTableHeader({ bridge }: { bridge: NotionBridge | null }) {
     const sync = () => {
       const view = bridge.view;
       if (!view) return;
-      const top = area ? area.getBoundingClientRect().top + area.clientTop : 0;
-      const height = area ? area.clientHeight : window.innerHeight;
+      const head = headHeight(frame); // the title and the metadata above the copy (#118)
+      const top = (area ? area.getBoundingClientRect().top + area.clientTop : 0) + head;
+      const height = (area ? area.clientHeight : window.innerHeight) - head;
       for (const table of view.dom.querySelectorAll<HTMLTableElement>('.nb-block[data-type="table"] > .nb-content[data-header-row="true"] > table')) {
         const box = table.getBoundingClientRect();
         if (box.top >= top || box.bottom <= top) continue;

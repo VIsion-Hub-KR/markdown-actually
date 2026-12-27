@@ -9,6 +9,7 @@ import { parseNotionMarkdown } from './markdown';
 import { SlashMenu } from './ui/SlashMenu';
 import { BlockControls, openBlockMenu } from './ui/BlockControls';
 import { InlineMenus, useInlineMenus } from './ui/InlineMenus';
+import { PinnedHead } from './ui/PinnedHead';
 import { StickyTableHeader } from './ui/StickyTableHeader';
 import './styles/editor.css';
 
@@ -176,6 +177,7 @@ export function NotionEditor({ source, reviewBase, hideCodeShortcut, onChange, o
     onPointerDownCapture={arm}
     onKeyDownCapture={event => { if (!['Shift', 'Meta', 'Control', 'Alt', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) arm(); }}
   >
+    {title !== undefined && <PinnedHead bridge={bridge} />}
     {title !== undefined && <h1 className="nb-page-title">{title}</h1>}
     <div ref={docRef} className="nb-doc" />
     <div className="nb-overlay"><StickyTableHeader bridge={bridge} /><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} hideCodeShortcut={hideCodeShortcut} hideBoldShortcut={reviewBase !== undefined} /></div>

@@ -70,6 +70,9 @@ export function createBridge(): { bridge: NotionBridge; plugin: Plugin } {
     blockAtPoint(x, y) {
       if (!view) return null;
       let list = childBlocks(view.dom), found: HTMLElement | null = null;
+      // Over the fixed title and metadata (#118) only the metadata itself is there: the text under them is hidden.
+      const plate = view.dom.parentElement?.closest('.nb-editor[data-head-stuck]')?.querySelector(':scope > .nb-head-plate > div');
+      if (plate && y < plate.getBoundingClientRect().bottom) list = list.slice(0, 1).filter(block => block.querySelector(':scope > .nb-props'));
       for (let next = pick(list, x, y); next; next = pick(list, x, y)) {
         found = next;
         const kids = next.querySelector(':scope > .nb-children');
