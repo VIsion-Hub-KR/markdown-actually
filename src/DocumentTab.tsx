@@ -21,6 +21,7 @@ import type { SettleTitle } from './notion/ui/PageTitle';
 import type { TabInfo, TabSeed } from './tabs';
 import { pageTitle, renamedFile } from './title';
 import { ariaShortcut, isWindows, shortcutText } from './platform';
+import { dragRegion } from './titleBar';
 
 type Mode = 'read' | 'edit' | 'source';
 export type ZoomAction = 'zoom-in' | 'zoom-out' | 'zoom-reset';
@@ -720,7 +721,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true}>
     <input ref={input} className="sr-only" type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={browserFile} aria-label="마크다운 파일 선택" />
     <div className="app-content" inert={guardOpen || !!conflictPath || !!prompt || (busy && !!proposal)}>
-    <header className="toolbar">
+    <header className="toolbar" {...dragRegion('deep')}>
       <div className="toolbar-start">
         {session && <button className={`icon-button sidebar-toggle ${sidebarOpen ? 'active' : ''}`} aria-label="사이드바 열기 또는 닫기" {...hoverTip('사이드바', '⌘\\')} aria-pressed={sidebarOpen} onClick={toggleSidebar}><PanelLeft size={18} /></button>}
         <button className="button quiet new-button" {...hoverTip('새로 만들기', '⌘T', busy)} onClick={() => void newDocument()} disabled={busy}><FilePlus2 size={17} /><span>새로 만들기</span></button>
@@ -737,8 +738,8 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       <div className="toolbar-end">
         {session && <button className="icon-button" aria-label="페이지 전체 복사" {...hoverTip('페이지 전체 복사', '', !pageCopyReady)} disabled={!pageCopyReady} onClick={copyPage}><ClipboardCopy size={18} /></button>}
         {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', '⌘F')} onClick={find}><Search size={18} /></button>}
-        {session && <button className="icon-button" aria-label="같은 문서 새 창" {...hoverTip('같은 문서 새 창', '', busy || !!proposal || !isNative())} disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
-        {session && <button className="icon-button" aria-label="새로고침" {...hoverTip('새로고침', '⌘R', busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current))} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
+        {session && <button className="icon-button duplicate-button" aria-label="같은 문서 새 창" {...hoverTip('같은 문서 새 창', '', busy || !!proposal || !isNative())} disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
+        {session && <button className="icon-button reload-button" aria-label="새로고침" {...hoverTip('새로고침', '⌘R', busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current))} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
         {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} {...hoverTip('목차')} aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}
         {session?.document && isNative() && !isWindows() && <button className="icon-button" aria-label="휴지통으로 이동" {...hoverTip(trashUnavailable ?? '휴지통으로 이동', '', busy || !!trashUnavailable)} disabled={busy || !!trashUnavailable} onClick={() => void trash()}><Trash2 size={18} /></button>}
         {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={editLabel}
@@ -748,7 +749,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
           {mode === 'read' ? <PencilLine size={16} /> : <Check size={16} />}<span>{busy ? '처리 중…' : mode === 'read' ? '편집' : proposal ? '승인' : '완료'}</span>
         </button>}
         <button className="icon-button theme-toggle" aria-label={dark ? '밝은 모드로 전환' : '다크모드 켜기'} {...hoverTip(dark ? '밝은 모드로 전환' : '다크모드 켜기')} aria-pressed={dark} onClick={shell.toggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-        <div className="settings-anchor">
+        <div className="settings-anchor" {...dragRegion('false')}>
           <button className="icon-button" aria-label="더 보기" {...hoverTip('더 보기')} aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)}><MoreHorizontal size={21} /></button>
           {settingsOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setSettingsOpen(false)} /><div className="settings-menu">
             <button disabled={!session || busy} onClick={() => { setSettingsOpen(false); void save(true); }}><Save size={16} />다른 이름으로 저장<span className="shortcut">{shortcutText('⇧⌘S')}</span></button>
@@ -801,7 +802,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
     {prompt && session?.document && <ProposalDialog action={prompt} document={session.document} active={active && !guardOpen && !conflictPath && !viewer} onCancel={() => setPrompt(null)} onConfirm={(action, author) => void decide(action, author)} />}
     {viewer && <ImageViewer images={viewer.images} start={viewer.start} onClose={() => setViewer(null)} />}
-    {guardOpen && <div className="dialog-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-description"><div className="dialog-icon"><FileText size={25} /></div><h2 id="unsaved-title">변경 사항을 저장할까요?</h2><p id="unsaved-description">‘{current.current?.name}’에 저장하지 않은 변경 사항이 있습니다.</p><div className="dialog-actions"><button className="button" onClick={() => answerGuard(false)} autoFocus>취소</button><button className="button" onClick={() => answerGuard(true)}>저장하지 않음</button><button className="button primary" disabled={busy} onClick={async () => { if (await save()) answerGuard(true); }}>저장</button></div></section></div>}
-    {conflictPath && <div className="dialog-backdrop conflict-backdrop"><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title"><h2 id="conflict-title">파일이 다른 곳에서 변경됐습니다</h2><p>편집 중인 내용은 그대로 남아 있습니다. 다른 이름으로 저장하거나, 현재 편집을 버리고 디스크의 파일을 다시 열 수 있습니다.</p><div className="dialog-actions conflict-actions"><button className="button" disabled={busy} onClick={() => setConflictPath(null)}>계속 편집</button><button className="button" disabled={busy} onClick={async () => { if (await replaceFromDisk(conflictPath) && guardResolver.current) answerGuard(false); }}>디스크 파일 다시 열기</button><button className="button primary" disabled={busy} onClick={async () => { if (await save(true)) { setConflictPath(null); if (guardResolver.current) answerGuard(true); } }}>다른 이름으로 저장</button></div></section></div>}
+    {guardOpen && <div className="dialog-backdrop" {...dragRegion('')}><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-description"><div className="dialog-icon"><FileText size={25} /></div><h2 id="unsaved-title">변경 사항을 저장할까요?</h2><p id="unsaved-description">‘{current.current?.name}’에 저장하지 않은 변경 사항이 있습니다.</p><div className="dialog-actions"><button className="button" onClick={() => answerGuard(false)} autoFocus>취소</button><button className="button" onClick={() => answerGuard(true)}>저장하지 않음</button><button className="button primary" disabled={busy} onClick={async () => { if (await save()) answerGuard(true); }}>저장</button></div></section></div>}
+    {conflictPath && <div className="dialog-backdrop conflict-backdrop" {...dragRegion('')}><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title"><h2 id="conflict-title">파일이 다른 곳에서 변경됐습니다</h2><p>편집 중인 내용은 그대로 남아 있습니다. 다른 이름으로 저장하거나, 현재 편집을 버리고 디스크의 파일을 다시 열 수 있습니다.</p><div className="dialog-actions conflict-actions"><button className="button" disabled={busy} onClick={() => setConflictPath(null)}>계속 편집</button><button className="button" disabled={busy} onClick={async () => { if (await replaceFromDisk(conflictPath) && guardResolver.current) answerGuard(false); }}>디스크 파일 다시 열기</button><button className="button primary" disabled={busy} onClick={async () => { if (await save(true)) { setConflictPath(null); if (guardResolver.current) answerGuard(true); } }}>다른 이름으로 저장</button></div></section></div>}
   </div>;
 }

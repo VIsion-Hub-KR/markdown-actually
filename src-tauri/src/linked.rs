@@ -58,7 +58,7 @@ pub fn build_window(app: &AppHandle, label: &str, near: Option<&WebviewWindow>, 
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title("마크다움").inner_size(1180.0, 820.0).min_inner_size(700.0, 500.0);
     #[cfg(target_os = "macos")]
-    { builder = builder.hidden_title(true); }
+    { builder = builder.hidden_title(true).title_bar_style(tauri::TitleBarStyle::Overlay).traffic_light_position(tauri::LogicalPosition::new(15.0, 24.0)); } // as in tauri.conf.json
     // Same WebView2 environment as the main window (tauri.conf.json); a different one cannot share its data folder.
     #[cfg(windows)]
     { builder = builder.scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay); }
