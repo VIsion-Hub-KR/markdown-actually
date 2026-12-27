@@ -6,8 +6,8 @@ owner: Vision Hub
 summary: "Mac과 Windows에서 Markdown 파일을 블록 단위로 편집하는 앱의 설치와 사용 방법입니다."
 tags: [Markdown, macOS, Windows]
 created: "2026.12.02.(수) 오후 3:05"
-updated: "2026.12.25.(금) 오후 3:31"
-version: "0.3.14"
+updated: "2026.12.27.(일) 오전 11:26"
+version: "0.3.15"
 ---
 
 <callout>
@@ -24,8 +24,8 @@ version: "0.3.14"
 **3줄 요약**
 
 - 마크다움은 Mac·Windows용 Markdown 편집기입니다.
-- 목차에서 제목을 누르면 문서가 부드럽게 이동하고, 도착한 부분을 금빛으로 표시합니다.
-- 목차 위쪽에 쌓인 제목 2를 한 줄로 접어 작은 창에서도 목록을 넓게 봅니다.
+- 탭마다 바탕과 테두리가 있어 지금 보는 문서를 바로 찾습니다.
+- 문서를 내려도 제목과 메타데이터가 화면 위에 남습니다.
 </callout>
 
 ## 마크다움 소개
@@ -108,6 +108,36 @@ Windows 11(ARM64)에서 확인했습니다. x64 설치 파일은 ARM64 Windows�
 - 창에 메뉴 막대가 없습니다. 메뉴 기능은 같은 단축키로 씁니다.
 - 새로고침(F5)과 인쇄(Ctrl+P)는 꺼져 있습니다. 브라우저 기능이라 편집 중인 내용이 사라질 수 있기 때문입니다.
 - Notion으로 복사할 때 클립보드에 쓰는 형식이 Chrome과 같은 것을 확인했습니다. Windows용 Notion 앱에 직접 붙여 넣는 것은 아직 확인하지 않았습니다.
+
+## 0.3.15에서 바뀐 점
+
+### 뚜렷한 탭
+
+탭 줄을 어둡게 하고, 탭마다 바탕과 테두리를 넣었습니다. 지금 보는 탭은 밝은 바탕, 굵은 이름, 초록 윗선으로 표시합니다.
+
+| 바꾸기 전 | 바꾼 뒤 |
+| --- | --- |
+| ![바꾸기 전 탭](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-118/before-top.png) | ![바꾼 뒤 탭](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-118/after-top.png) |
+
+어두운 화면에서도 같은 방식으로 구분합니다.
+
+![어두운 화면의 탭](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-118/after-dark.png)
+
+### 제목과 메타데이터 고정
+
+문서를 내려도 문서 제목과 메타데이터가 화면 위에 남습니다. 읽기·편집 화면에서 모두 동작합니다.
+
+![문서를 내려도 제목과 메타데이터가 남는 모습](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-118/after-scrolled.png)
+
+- **메타데이터 펼치기**: 고정된 상태에서도 접고 펼칩니다. 펼치면 문서 화면의 약 30%까지만 차지하고, 나머지는 그 안에서 내려 봅니다.
+- **긴 표**: 표의 제목 행은 고정된 메타데이터 바로 아래에 붙습니다.
+- **이동과 찾기**: 목차, 찾기, 드래프트의 수정 위치로 이동하면 고정된 부분 아래에서 멈춥니다.
+- **고정하지 않는 때**: 고정할 부분이 문서 화면의 절반을 넘으면 고정하지 않습니다. 창을 높이면 다시 고정합니다.
+- **메타데이터가 없는 문서**: 제목만 고정합니다.
+
+![고정된 메타데이터 아래에 붙은 표의 제목 행](https://raw.githubusercontent.com/VIsion-Hub-KR/markdown-actually/assets/issue-118/after-table.png)
+
+[Mac용 0.3.15](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.15) · [Windows용 0.3.15](https://github.com/VIsion-Hub-KR/markdown-actually/releases/tag/v0.3.15-windows)
 
 ## 0.3.14에서 바뀐 점
 
@@ -328,6 +358,8 @@ AI가 기존 문서를 수정하고 등록하면 **드래프트**가 열립니�
 - **목차 제목 2 고정**(0.3.13) — 목차를 내려도 지나간 제목 2가 위쪽에 최대 10줄까지 남습니다.
 - **목차에서 부드럽게 이동**(0.3.14) — 제목을 누르면 문서가 천천히 출발하고 더 천천히 멈추며 이동합니다.
 - **쌓인 제목 접기**(0.3.14) — 목차 위쪽에 쌓인 제목 2를 한 줄로 접고 펼칩니다.
+- **뚜렷한 탭**(0.3.15) — 탭마다 바탕과 테두리가 있고, 지금 보는 탭은 굵은 이름과 초록 윗선으로 표시합니다.
+- **제목과 메타데이터 고정**(0.3.15) — 문서를 내려도 문서 제목과 메타데이터가 화면 위에 남습니다.
 - **목차 단계 구분**: 목차 칸에서 문서의 가장 높은 제목 단계(보통 제목 2)는 크고 굵게, 다음 단계는 보통 크기의 진한 글자, 그다음은 같은 크기의 회색 글자로 보여 줍니다. 0.3.13에서 글자를 1px씩 키웠습니다(제목 2부터 쓰는 문서에서 제목 2는 14px, 제목 3·4는 13px).
 - Windows판은 Windows 11(ARM64) 가상 컴퓨터에서 설치, 탭 열기·빼기·합치기, Ctrl+1·Ctrl+9·Ctrl+Tab, 로컬 `.html` 링크를 확인했습니다. x64판은 설치해 보지 않았습니다.
 
@@ -463,6 +495,14 @@ npx tauri build
 [MIT](LICENSE). `vendor/tao/`는 오픈소스 `tao` 0.35.3을 고친 사본이며 원래 라이선스(Apache-2.0)를 따릅니다. 고친 내용은 `vendor/tao/README.PATCH.md`에 있습니다.
 
 ## 작업로그
+
+<toggle>
+
+**v0.3.15 · 2026.12.27.(일) · 뚜렷한 탭, 제목과 메타데이터 고정**
+
+- 지금 보는 탭을 구분하는 표시를 추가했습니다.
+- 제목과 메타데이터가 고정되는 방식과 고정하지 않는 때를 추가했습니다.
+</toggle>
 
 <toggle>
 
