@@ -61,6 +61,12 @@ export async function saveDocument(doc: NativeDocument, content: string, reviewD
     ...(doc.reviewBase !== undefined && { reviewDone }) });
 }
 
+// The text on disk stays as it is; drafts kept for the file move along. Another file is never replaced.
+export async function renameDocument(path: string, name: string): Promise<{ path: string; name: string }> {
+  requireNative();
+  return invoke('rename_document', { path, name });
+}
+
 export async function trashDocument(doc: NativeDocument): Promise<void> {
   requireNative();
   await invoke('trash_document', { path: doc.path, expectedRevision: doc.revision });

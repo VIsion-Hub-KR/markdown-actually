@@ -253,6 +253,53 @@ pub fn ensure_no_proposal(path: &Path) -> Result<(), FileError> {
     Ok(())
 }
 
+/// Runs `rename` (document file → its new path) and moves the drafts kept under the old name. The document goes
+/// back to its old name when they cannot follow, so a draft is never left behind.
+pub(crate) fn keep_draft(path: &Path, rename: impl FnOnce() -> Result<PathBuf, FileError>) -> Result<PathBuf, FileError> {
+    let root = crate::draft::root()?;
+    let old = Slots::new(&root, path)?;
+    let _local = old.lock(false)?;
+    let shared = old.shared_dir(false)? && fs::symlink_metadata(&old.shared).is_ok();
+    let _shared = if shared { Some(old.lock(true)?) } else { None };
+    let renamed = rename()?;
+    if let Err(error) = move_drafts(&root, path, &old, &renamed) {
+        crate::document::rename_new(&renamed, path).map_err(FileError::io)?;
+        return Err(error);
+    }
+    Ok(renamed)
+}
+
+fn move_drafts(root: &Path, path: &Path, old: &Slots, renamed: &Path) -> Result<(), FileError> {
+    if renamed == path {
+        return Ok(());
+    }
+    let new = Slots::new(root, renamed)?;
+    let _local = new.lock(false)?;
+    let mut pairs = vec![(old.local.clone(), new.local.clone())];
+    pairs.extend(crate::draft::files(root, path).into_iter().zip(crate::draft::files(root, renamed)));
+    if old.shared_dir(false)? {
+        pairs.push((old.shared.clone(), new.shared.clone()));
+    }
+    let is_there = |file: &Path| fs::symlink_metadata(file).is_ok();
+    // A change of case only: the shared record can be one entry under both names.
+    let taken = |(from, to): &(PathBuf, PathBuf)| is_there(to)
+        && !matches!((fs::canonicalize(from), fs::canonicalize(to)), (Ok(a), Ok(b)) if a == b);
+    if pairs.iter().any(taken) {
+        return Err(FileError::new("NAME_HAS_DRAFT", "이 이름으로 만든 드래프트가 남아 있습니다. 다른 제목을 입력해 주세요."));
+    }
+    let mut moved = Vec::new();
+    for (from, to) in pairs.iter().filter(|(from, _)| is_there(from)) {
+        if let Err(error) = crate::document::rename_new(from, to) {
+            for (from, to) in moved {
+                let _ = crate::document::rename_new(to, from);
+            }
+            return Err(FileError::io(error));
+        }
+        moved.push((from, to));
+    }
+    Ok(())
+}
+
 impl DocumentStore {
     pub fn proposal(
         &mut self,
@@ -600,5 +647,65 @@ mod tests {
         assert!(apply(&mut docs, &first, Request, "제안").is_err());
         assert_eq!(fs::read_dir(external.path()).unwrap().count(), 0);
         assert_eq!(revision(&fs::read(path).unwrap()), doc.revision);
+    }
+
+    #[test]
+    fn renaming_the_document_takes_its_draft_along() {
+        for shared in [false, true] {
+            let (_dir, path, mut docs, doc) = fixture();
+            let first = apply(&mut docs, &doc, Start, "").unwrap();
+            let mut draft = apply(&mut docs, &first, Save, "수정안\n").unwrap();
+            if shared {
+                draft = apply(&mut docs, &draft, Request, "수정안\n").unwrap();
+            }
+            let renamed = docs.rename(&path, "새 회의.markdown").unwrap();
+            let slots = Slots::new(&crate::draft::root().unwrap(), &path).unwrap();
+            assert!(!slots.local.exists() && !slots.shared.exists());
+            let again = docs.open(Path::new(&renamed.path)).unwrap();
+            assert_eq!(again.content, "수정안\n");
+            assert_eq!(review_status(&again), if shared { "requested" } else { "private" });
+            assert_eq!(again.proposal.as_ref().unwrap().token, draft.proposal.unwrap().token);
+            let approved = apply(&mut docs, &again, Approve, "수정안\n").unwrap();
+            assert_eq!(approved.path, renamed.path);
+            assert_eq!(fs::read_to_string(&renamed.path).unwrap(), "\u{feff}수정안\r\n");
+        }
+    }
+
+    #[test]
+    fn renaming_by_case_only_keeps_a_requested_draft() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("plan.md");
+        fs::write(&path, "초안").unwrap();
+        let mut docs = DocumentStore::default();
+        let doc = docs.open(&path).unwrap();
+        let first = apply(&mut docs, &doc, Start, "").unwrap();
+        apply(&mut docs, &first, Request, "수정안").unwrap();
+        let renamed = docs.rename(Path::new(&doc.path), "Plan.md").unwrap();
+        assert_eq!(review_status(&docs.open(Path::new(&renamed.path)).unwrap()), "requested");
+    }
+
+    #[test]
+    fn renaming_onto_a_name_with_a_leftover_draft_changes_nothing() {
+        let (dir, path, mut docs, doc) = fixture();
+        let old = path.with_file_name("옛 문서.markdown");
+        fs::write(&old, "옛 글").unwrap();
+        let other = docs.open(&old).unwrap();
+        apply(&mut docs, &other, Start, "").unwrap();
+        fs::remove_file(&old).unwrap();
+        let first = apply(&mut docs, &doc, Start, "").unwrap();
+        assert_eq!(docs.rename(&path, "옛 문서.markdown").unwrap_err().code, "NAME_HAS_DRAFT");
+        assert!(path.exists() && !old.exists());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+        apply(&mut docs, &first, Save, "계속 수정").unwrap();
+    }
+
+    #[test]
+    fn a_draft_in_use_stops_the_rename() {
+        let (_dir, path, mut docs, doc) = fixture();
+        apply(&mut docs, &doc, Start, "").unwrap();
+        let slots = Slots::new(&crate::draft::root().unwrap(), &path).unwrap();
+        let _lock = slots.lock(false).unwrap();
+        assert_eq!(docs.rename(&path, "새 이름.markdown").unwrap_err().code, "CONFLICT");
+        assert!(path.exists() && slots.local.exists());
     }
 }

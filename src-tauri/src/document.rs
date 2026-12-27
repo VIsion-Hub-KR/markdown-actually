@@ -47,6 +47,13 @@ pub struct NativeDocument {
     pub proposal: Option<crate::proposal::Info>,
 }
 
+/// Where a renamed document is now.
+#[derive(Debug, Serialize)]
+pub struct Renamed {
+    pub path: String,
+    pub name: String,
+}
+
 #[derive(Clone)]
 struct Snapshot {
     document: NativeDocument,
@@ -249,6 +256,38 @@ impl DocumentStore {
         Ok(())
     }
 
+    /// Gives an open document another file name in the same folder. Its text stays as it is on disk,
+    /// and a draft waiting under the old name moves along. No other file is ever replaced.
+    pub fn rename(&mut self, path: &Path, name: &str) -> Result<Renamed, FileError> {
+        let is_name = matches!(Path::new(name).components().collect::<Vec<_>>()[..], [Component::Normal(part)] if part == name);
+        if !is_name || name.starts_with('.') || name.contains(':') || name.chars().any(char::is_control) || !is_markdown(Path::new(name)) {
+            return Err(FileError::new("INVALID_NAME", "파일 이름으로 쓸 수 없는 제목입니다. 다른 제목을 입력해 주세요."));
+        }
+        if !self.snapshots.contains_key(path) {
+            return Err(FileError::new("NOT_OPEN", "이 앱에서 먼저 파일을 열어 주세요."));
+        }
+        if !fs::symlink_metadata(path).is_ok_and(|m| m.is_file()) {
+            return Err(FileError::new("NOT_FOUND", "파일을 찾을 수 없습니다. 옮겼거나 지웠을 수 있습니다."));
+        }
+        let target = path.with_file_name(name);
+        let renamed = crate::proposal::keep_draft(path, || {
+            rename_new(path, &target).map_err(|error| match error.kind() {
+                std::io::ErrorKind::AlreadyExists => FileError::new("NAME_EXISTS", format!("이 폴더에 ‘{name}’ 파일이 이미 있습니다. 다른 제목을 입력해 주세요.")),
+                std::io::ErrorKind::InvalidFilename => FileError::new("INVALID_NAME", "제목이 너무 길거나 파일 이름으로 쓸 수 없는 글자가 있습니다."),
+                std::io::ErrorKind::PermissionDenied => FileError::new("NO_PERMISSION", "이 폴더의 파일 이름을 바꿀 권한이 없습니다."),
+                _ => FileError::io(error),
+            })?;
+            // The name as the disk keeps it: later opens use the same path.
+            dunce::canonicalize(&target).map_err(FileError::io)
+        })?;
+        let mut snapshot = self.snapshots.remove(path).expect("checked above");
+        snapshot.document.name = renamed.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        snapshot.document.path = renamed.to_string_lossy().into_owned();
+        let result = Renamed { path: snapshot.document.path.clone(), name: snapshot.document.name.clone() };
+        self.snapshots.insert(renamed, snapshot);
+        Ok(result)
+    }
+
     pub fn save_as(
         &mut self,
         path: &Path,
@@ -381,6 +420,49 @@ fn ensure_revision(path: &Path, expected: Option<&str>) -> Result<(), FileError>
     } else {
         Err(FileError::conflict())
     }
+}
+
+/// Renames without ever replacing another file. A name that differs only in case or Unicode form can be the
+/// same folder entry, which an exclusive rename would refuse as taken.
+pub(crate) fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let link = fs::symlink_metadata(to).is_ok_and(|m| m.is_symlink());
+    let same = !link && matches!((fs::canonicalize(from), fs::canonicalize(to)), (Ok(a), Ok(b)) if a == b);
+    if same { fs::rename(from, to) } else { rename_exclusive(from, to) }
+}
+
+#[cfg(target_os = "macos")]
+fn rename_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::{ffi::{c_char, c_int, c_uint, CString}, os::unix::ffi::OsStrExt};
+    extern "C" { fn renamex_np(from: *const c_char, to: *const c_char, flags: c_uint) -> c_int; }
+    const RENAME_EXCL: c_uint = 4;
+    const ENOTSUP: i32 = 45;
+    let (a, b) = (CString::new(from.as_os_str().as_bytes())?, CString::new(to.as_os_str().as_bytes())?);
+    // SAFETY: both are NUL-terminated paths that outlive the call.
+    if unsafe { renamex_np(a.as_ptr(), b.as_ptr(), RENAME_EXCL) } == 0 { return Ok(()); }
+    let error = std::io::Error::last_os_error();
+    // Some network and external volumes have no exclusive rename.
+    if error.raw_os_error() == Some(ENOTSUP) { rename_checked(from, to) } else { Err(error) }
+}
+
+#[cfg(windows)]
+fn rename_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    // The \\?\ form also takes paths longer than 260 characters.
+    let from = fs::canonicalize(from)?;
+    let to = fs::canonicalize(to.parent().unwrap_or(to))?.join(to.file_name().unwrap_or_default());
+    let wide = |path: &Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    // SAFETY: both are NUL-terminated paths that outlive the call. Without REPLACE_EXISTING a taken name fails.
+    if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(wide(&from).as_ptr(), wide(&to).as_ptr(), 0) } != 0 { Ok(()) }
+    else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn rename_exclusive(from: &Path, to: &Path) -> std::io::Result<()> { rename_checked(from, to) }
+
+#[cfg(not(windows))]
+fn rename_checked(from: &Path, to: &Path) -> std::io::Result<()> {
+    if fs::symlink_metadata(to).is_ok() { return Err(std::io::ErrorKind::AlreadyExists.into()); }
+    fs::rename(from, to)
 }
 
 fn atomic_replace(path: &Path, bytes: &[u8], expected: Option<&str>) -> Result<(), FileError> {
@@ -643,5 +725,81 @@ mod tests {
             symlink(dir.path().join("outside.png"), folder.join("escape.png")).unwrap();
             assert!(store.resolve_image(path, "escape.png").unwrap().is_none());
         }
+    }
+
+    fn opened(dir: &Path, name: &str, text: &str) -> (PathBuf, DocumentStore, NativeDocument) {
+        let path = dunce::canonicalize(dir).unwrap().join(name);
+        fs::write(&path, text).unwrap();
+        let mut store = DocumentStore::default();
+        let doc = store.open(&path).unwrap();
+        (PathBuf::from(&doc.path), store, doc)
+    }
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn rename_moves_the_file_and_later_saves_follow_the_new_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut store, doc) = opened(dir.path(), "회의.md", "\u{feff}본문\r\n");
+        let renamed = store.rename(&path, "기획 회의.md").unwrap();
+        assert_eq!(renamed.name, "기획 회의.md");
+        assert_eq!(names(dir.path()), ["기획 회의.md"]);
+        assert_eq!(fs::read_to_string(&renamed.path).unwrap(), "\u{feff}본문\r\n");
+        assert_eq!(store.save(&path, &doc.revision, "x").unwrap_err().code, "NOT_OPEN");
+        let saved = store.save(Path::new(&renamed.path), &doc.revision, "수정\n").unwrap();
+        assert_eq!((saved.path, saved.name), (renamed.path.clone(), renamed.name));
+        assert_eq!(fs::read_to_string(&renamed.path).unwrap(), "\u{feff}수정\r\n");
+        assert_eq!(names(dir.path()), ["기획 회의.md"]);
+    }
+
+    #[test]
+    fn rename_never_replaces_another_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut store, doc) = opened(dir.path(), "a.md", "mine");
+        fs::write(dir.path().join("b.md"), "theirs").unwrap();
+        assert_eq!(store.rename(&path, "b.md").unwrap_err().code, "NAME_EXISTS");
+        #[cfg(unix)]
+        for (link, to) in [("dangling.md", "nowhere"), ("self.md", "a.md")] {
+            symlink(dir.path().join(to), dir.path().join(link)).unwrap();
+            assert_eq!(store.rename(&path, link).unwrap_err().code, "NAME_EXISTS");
+        }
+        assert_eq!(fs::read_to_string(dir.path().join("b.md")).unwrap(), "theirs");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "mine");
+        store.save(&path, &doc.revision, "still open").unwrap();
+    }
+
+    #[test]
+    fn rename_accepts_a_change_of_case_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut store, doc) = opened(dir.path(), "readme.md", "text");
+        let renamed = store.rename(&path, "README.md").unwrap();
+        assert_eq!(names(dir.path()), ["README.md"]);
+        assert_eq!(Path::new(&renamed.path).file_name().unwrap(), "README.md");
+        store.save(Path::new(&renamed.path), &doc.revision, "after").unwrap();
+    }
+
+    #[test]
+    fn rename_rejects_names_that_leave_the_folder_or_the_file_type() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut store, _) = opened(dir.path(), "a.md", "text");
+        fs::create_dir(dir.path().join("sub")).unwrap();
+        for name in ["", ".md", "..", "../b.md", "sub/b.md", "a:b.md", "a\nb.md", "b.txt", "b", ".숨김.md"] {
+            assert_eq!(store.rename(&path, name).unwrap_err().code, "INVALID_NAME", "{name}");
+        }
+        assert_eq!(names(dir.path()), ["a.md", "sub"]);
+    }
+
+    #[test]
+    fn rename_needs_an_open_file_that_is_still_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut store, _) = opened(dir.path(), "a.md", "text");
+        assert_eq!(DocumentStore::default().rename(&path, "b.md").unwrap_err().code, "NOT_OPEN");
+        fs::remove_file(&path).unwrap();
+        assert_eq!(store.rename(&path, "b.md").unwrap_err().code, "NOT_FOUND");
     }
 }

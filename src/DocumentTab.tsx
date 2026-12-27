@@ -17,7 +17,9 @@ import { showReviewStop, type ReviewStop } from './reviewNav';
 import type { SharedSnapshot } from './shared';
 import { slideTo } from './slide';
 import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
+import type { SettleTitle } from './notion/ui/PageTitle';
 import type { TabInfo, TabSeed } from './tabs';
+import { pageTitle, renamedFile } from './title';
 import { ariaShortcut, isWindows, shortcutText } from './platform';
 
 type Mode = 'read' | 'edit' | 'source';
@@ -29,10 +31,6 @@ const modeNames: Record<Mode, string> = { read: '읽기', edit: '편집', source
 const NotionEditor = lazy(() => import('./notion/NotionEditor').then(module => ({ default: module.NotionEditor })));
 const ignoreReadChange = () => {};
 
-// Page title shown above the document like a Notion page title; display only, never saved into the file.
-function pageTitle(name: string): string {
-  return name.replace(/\.(md|markdown)$/i, '') || name;
-}
 function errorMessage(error: unknown): string {
   if (typeof error === 'object' && error && 'message' in error) return String(error.message);
   return String(error);
@@ -72,6 +70,8 @@ export type WindowShell = {
   zoomPercent: number;
   recentFiles: RecentFile[]; hasMoreRecentFiles: boolean; showMoreRecentFiles: () => void;
   missingPaths: ReadonlySet<string>; forgetRecent: (path: string) => void; rememberRecent: (file: RecentFile) => void;
+  /** An open file got another path (#124). */
+  renamed: (from: string, to: string) => void;
   sidebarOpen: boolean; toggleSidebar: () => void;
   /** Headings kept at the top of the outline shown as one row, in every tab. */
   outlineFolded: boolean; foldOutline: (folded: boolean) => void;
@@ -118,6 +118,8 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const guardResolver = useRef<((proceed: boolean) => void) | null>(null);
   const editorSnapshot = useRef<(() => string | null) | null>(null);
   const pageCopy = useRef<(() => Promise<void>) | null>(null); // toolbar "페이지 전체 복사", from the mounted editor
+  const applyTitle = useRef<SettleTitle | null>(null); // the title field while editing
+  const onTitleReady = useCallback((settle: SettleTitle | null) => { applyTitle.current = settle; }, []);
   const [pageCopyReady, setPageCopyReady] = useState(false);
   const pendingScroll = useRef<number | null>(seed?.scrollTop ?? null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -244,6 +246,30 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     updateContent(text);
   }, [updateContent]);
 
+  /** Before saving, leaving or handing the document over: a title still being typed counts. False = it was refused. */
+  const settleTitle = async () => !applyTitle.current || applyTitle.current();
+  /** The title is the file name: changing it renames the file at once (#124). A document without a file only takes the name. */
+  async function rename(text: string): Promise<string | null> {
+    while (busyRef.current) await new Promise(resolve => setTimeout(resolve, 20)); // a save that is still writing the old path
+    const before = current.current;
+    if (!before) return null;
+    const next = renamedFile(before.name, text);
+    if ('error' in next) { showError(next.error); return null; }
+    if (next.name === before.name) return pageTitle(before.name);
+    try {
+      const moved = before.document && await native.renameDocument(before.document.path, next.name);
+      const active = current.current; // typing went on meanwhile
+      if (active?.key !== before.key) return null;
+      const document = moved && active.document ? { ...active.document, ...moved } : active.document;
+      const after = { ...active, document, name: moved?.name ?? next.name };
+      if (moved) shell.renamed(before.document!.path, moved.path);
+      current.current = after; setSession(after); setNotice(null);
+      if (document && shared.current) { await flushShared(); receiveShared.current(await native.sharedCommit(self.current, document, active.original)); }
+      return pageTitle(after.name);
+    } catch (error) { showError(error); return null; }
+  }
+  useEffect(() => { if (!active) void settleTitle(); }, [active]); // a tab sent to the back loses the focus without a blur
+
   const chooseMode = useCallback((next: Mode, content = current.current?.draft ?? '') => {
     if (next === 'edit') {
       const reasons = richEditLimitations(content);
@@ -295,6 +321,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function requestEditing(next: Mode = 'edit') {
+    if (!await settleTitle()) return;
     collectEditorChanges();
     if (next === 'edit' && richEditLimitations(current.current?.draft ?? '').length) { chooseMode(next); return; }
     requestedMode.current = next;
@@ -312,6 +339,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   async function yieldEditor() {
     if (!shared.current || shared.current.editor !== self.current) return;
     yieldRequested.current = true;
+    await settleTitle();
     if (busyRef.current || guardResolver.current || conflictPath || compositionActive.current || handingOff.current) return;
     handingOff.current = true; yieldRequested.current = false;
     try {
@@ -323,6 +351,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   }
 
   async function duplicate() {
+    if (!await settleTitle()) return;
     if (current.current?.document?.proposal) return;
     if (!current.current || busyRef.current || guardResolver.current || conflictPath || compositionActive.current) return;
     collectEditorChanges(); busyRef.current = true; setBusy(true);
@@ -358,6 +387,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   async function decide(action: Exclude<Prompt, 'preview'>, author: string) {
     setPrompt(null);
+    if (!await settleTitle()) return;
     if (busyRef.current || compositionActive.current || shared.current) return;
     collectEditorChanges();
     const snapshot = current.current;
@@ -381,6 +411,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   async function save(as = false, done = false): Promise<boolean> {
     if (prompt) return false;
+    if (!await settleTitle()) return false;
     if (shared.current?.editor && shared.current.editor !== self.current) {
       setNotice({ kind: 'info', message: '편집을 누른 뒤 공유 문서를 저장해 주세요.' }); return false;
     }
@@ -476,6 +507,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   // The whole tab, to move it to another window. Input still in the editor and links are settled first.
   async function tabSeed(): Promise<TabSeed | null> {
+    if (!await settleTitle()) return null;
     if (busyRef.current || guardResolver.current || conflictPath || compositionActive.current || handingOff.current) return null;
     collectEditorChanges();
     await flushShared();
@@ -525,6 +557,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   async function reload() {
     if (prompt) return;
+    if (!await settleTitle()) return;
     if (!current.current?.document || busyRef.current || guardResolver.current || conflictPath || compositionActive.current) return;
     if (shared.current?.editor && shared.current.editor !== self.current) { setNotice({ kind: 'info', message: '편집 중인 창에서 새로고침해 주세요.' }); return; }
     if (!await guardChanges() || busyRef.current) return;
@@ -534,6 +567,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   async function toggleEditing() {
     if (prompt) return;
+    if (!await settleTitle()) return;
     if (!current.current || busyRef.current || guardResolver.current || conflictPath || compositionActive.current || handingOff.current) return;
     if (mode === 'read') { try { await requestEditing(); } catch (error) { showError(error); } return; }
     collectEditorChanges();
@@ -555,6 +589,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   async function close(quitting = false): Promise<boolean> {
     if (prompt) return false;
+    if (!await settleTitle()) return false;
     const approved = quitting || !shared.current || shared.current.members.length <= 1;
     if (busyRef.current || !await guardChanges(!quitting)) return false;
     busyRef.current = true; setBusy(true);
@@ -737,7 +772,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
       {sidebarOpen && <PanelResizer side="left" width={shell.panelWidths.sidebar} label="최근 파일 칸 너비" onResize={(width, done) => shell.resizePanel('sidebar', width, done)} onReset={() => shell.resizePanel('sidebar', null, true)} />}
       <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onScrollCapture={checkScrolled} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
         {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
-        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
+        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} onRename={sharedInfo && !session.document ? undefined : rename} onTitleReady={onTitleReady} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
         {flash?.page === `${session.key}-${mode}` && <div key={flash.key} className="section-flash" style={flash.box} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
       </main>

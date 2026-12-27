@@ -7,7 +7,7 @@ import App from './App';
 const mock = vi.hoisted(() => ({
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
   closeListener: undefined as undefined | ((quitting?: boolean) => void),
-  openPath: vi.fn(), changeProposal: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(), revealPath: vi.fn(),
+  openPath: vi.fn(), changeProposal: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), openExternal: vi.fn(), resolveLocalImage: vi.fn(), openLocal: vi.fn(), revealPath: vi.fn(), renameDocument: vi.fn(), sharedSnapshot: vi.fn(), sharedCommit: vi.fn(), sharedUpdate: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
@@ -20,7 +20,7 @@ vi.mock('./native', () => ({
   changeProposal: mock.changeProposal, saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose,
   resolveLocalImage: mock.resolveLocalImage, pickAndOpen: vi.fn(), openExternal: mock.openExternal, openLocal: mock.openLocal, revealPath: mock.revealPath,
   setWindowTheme: async () => {}, setPageZoom: async () => {}, windowLabel: () => 'main',
-  sharedSnapshot: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
+  renameDocument: mock.renameDocument, sharedSnapshot: mock.sharedSnapshot, sharedCommit: mock.sharedCommit, sharedUpdate: mock.sharedUpdate, sharedRelease: async () => null, onSharedDocument: async () => () => {}, sharedDetach: async () => {},
   existingPaths: async (paths: string[]) => paths.map(() => true), onWindowFocus: async () => () => {},
   reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: async () => null, focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
@@ -46,6 +46,8 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   mock.openPath.mockImplementation(async (path: string) => path === file.path ? file : { path, name: '다음 문서.md', content: '# 다음 문서\n', revision: 'r2' });
   mock.confirmClose.mockResolvedValue(undefined);
+  mock.sharedSnapshot.mockResolvedValue(null);
+  mock.renameDocument.mockImplementation(async (path: string, name: string) => ({ path: path.replace(/[^/]+$/, name), name }));
   mock.resolveLocalImage.mockResolvedValue('asset://그림.png');
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   window.requestAnimationFrame = callback => { callback(0); return 0; };
@@ -869,5 +871,160 @@ describe('original-preserving proposals', () => {
     expect(host.textContent).toContain('판본 충돌');
     expect(host.querySelector('.proposal-dialog')).toBeNull();
     expect(mock.changeProposal).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing the title renames the file (#124)', () => {
+  const field = () => host.querySelector<HTMLTextAreaElement>('.nb-page-title textarea');
+  const edit = async () => { await act(async () => { root.render(<App />); }); await menu('toggle-edit'); };
+  const type = (text: string) => act(async () => {
+    field()!.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field(), text);
+    field()!.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const press = async (key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    await act(async () => { field()!.dispatchEvent(event); });
+    return event;
+  };
+  const blur = () => act(async () => { field()!.blur(); });
+  const done = () => act(async () => { host.querySelector<HTMLButtonElement>('.edit-toggle')!.click(); });
+  const tabName = () => host.querySelector('[role="tab"]')!.textContent;
+  const location = () => host.querySelector('.status-path')!.getAttribute('title');
+  const metadata = () => doc().querySelector('.nb-props')!.getAttribute('data-source');
+  const alert = () => host.querySelector('[role="alert"]')?.textContent;
+
+  it('is locked while reading; Enter in the editor renames the file, the tab, the path and the recent list', async () => {
+    await act(async () => { root.render(<App />); });
+    expect(field()).toBeNull();
+    expect(host.querySelector('.nb-page-title')!.textContent).toBe('문서');
+    await menu('toggle-edit');
+    expect(field()!.value).toBe('문서');
+    await type('새 제목');
+    expect(mock.renameDocument).not.toHaveBeenCalled();
+    expect((await press('Enter')).defaultPrevented).toBe(true);
+    expect(mock.renameDocument).toHaveBeenCalledExactlyOnceWith('/docs/문서.md', '새 제목.md');
+    expect(tabName()).toBe('새 제목');
+    expect(location()).toBe('/docs/새 제목.md');
+    expect(JSON.parse(localStorage.getItem('markdown:recent-files')!)).toEqual([{ path: '/docs/새 제목.md', name: '새 제목.md' }]);
+    expect(document.activeElement).toBe(doc()); // on to the text
+    expect(field()!.value).toBe('새 제목');
+  });
+
+  it('the same title in the metadata follows and is saved to the new path', async () => {
+    mock.saveDocument.mockImplementation(async (saved: typeof file, content: string) => ({ ...saved, content, revision: 'r9' }));
+    await edit();
+    await type('새 제목'); await press('Enter');
+    expect(metadata()).toBe('---\ntitle: 새 제목\n---');
+    await wait(150); // changes are reported in batches
+    expect(dirty()).toBe(true);
+    await done();
+    expect(mock.saveDocument).toHaveBeenCalledOnce();
+    expect(mock.saveDocument.mock.calls[0][0]).toMatchObject({ path: '/docs/새 제목.md', name: '새 제목.md', revision: 'r1' });
+    expect(mock.saveDocument.mock.calls[0][1]).toContain('title: 새 제목');
+    expect(host.querySelector('.nb-page-title')!.textContent).toBe('새 제목');
+    expect(field()).toBeNull();
+  });
+
+  it('a different title in the metadata stays, and the document has nothing to save', async () => {
+    mock.openPath.mockResolvedValue({ ...file, content: CONTENT.replace('title: 문서', 'title: 긴 제목') });
+    await edit();
+    await type('새 제목'); await press('Enter');
+    expect(metadata()).toBe('---\ntitle: 긴 제목\n---');
+    expect(dirty()).toBe(false);
+    await done();
+    expect(mock.saveDocument).not.toHaveBeenCalled();
+    expect(location()).toBe('/docs/새 제목.md');
+  });
+
+  it('Esc puts the title back; a composing Enter only finishes the syllable', async () => {
+    await edit();
+    await type('새 제');
+    await press('Enter', { isComposing: true });
+    await press('Enter', { keyCode: 229 } as KeyboardEventInit);
+    expect(mock.renameDocument).not.toHaveBeenCalled();
+    await press('Escape');
+    expect(field()!.value).toBe('문서');
+    await blur();
+    expect(mock.renameDocument).not.toHaveBeenCalled();
+    expect(dirty()).toBe(false);
+  });
+
+  it('leaving the title applies it once', async () => {
+    await edit();
+    await type('새 제목'); await blur();
+    expect(mock.renameDocument).toHaveBeenCalledExactlyOnceWith('/docs/문서.md', '새 제목.md');
+    await act(async () => { field()!.focus(); }); await blur();
+    expect(mock.renameDocument).toHaveBeenCalledOnce();
+  });
+
+  it('going to another tab applies it too', async () => {
+    await edit();
+    await type('새 제목');
+    await menu('new');
+    expect(mock.renameDocument).toHaveBeenCalledExactlyOnceWith('/docs/문서.md', '새 제목.md');
+  });
+
+  it('Done applies a title still being typed before it saves', async () => {
+    const order: string[] = [];
+    mock.renameDocument.mockImplementation(async (_path: string, name: string) => { await new Promise(resolve => setTimeout(resolve, 20)); order.push('rename'); return { path: `/docs/${name}`, name }; });
+    mock.saveDocument.mockImplementation(async (saved: typeof file, content: string) => { order.push(`save ${saved.path}`); return { ...saved, content, revision: 'r9' }; });
+    await edit();
+    await type('새 제목');
+    await act(async () => { field()!.blur(); host.querySelector<HTMLButtonElement>('.edit-toggle')!.click(); });
+    await wait(60);
+    expect(order).toEqual(['rename', 'save /docs/새 제목.md']);
+    expect(field()).toBeNull();
+  });
+
+  it('a taken name changes nothing, says why, and stops the Done that was pressed with it', async () => {
+    mock.renameDocument.mockRejectedValue({ code: 'NAME_EXISTS', message: '이 폴더에 ‘새 제목.md’ 파일이 이미 있습니다.' });
+    await edit();
+    await type('새 제목');
+    await blur(); // the press on Done takes the focus first
+    await done();
+    expect(alert()).toContain('이미 있습니다');
+    expect(field()!.value).toBe('문서');
+    expect(location()).toBe('/docs/문서.md');
+    expect(metadata()).toBe('---\ntitle: 문서\n---');
+    expect(mock.saveDocument).not.toHaveBeenCalled();
+    await done(); // read, pressed again
+    expect(field()).toBeNull();
+  });
+
+  it('a title that cannot be a file name is refused before the file is touched', async () => {
+    await edit();
+    await type('9/12 회의'); await press('Enter');
+    expect(mock.renameDocument).not.toHaveBeenCalled();
+    expect(alert()).toContain('/');
+    expect(field()!.value).toBe('문서');
+  });
+
+  it('a new document has no file yet: the title is the name offered when it is saved', async () => {
+    await act(async () => { root.render(<App />); });
+    await menu('new');
+    const page = () => host.querySelector<HTMLElement>('.tab-page:not(.inactive)')!;
+    const title = () => page().querySelector<HTMLTextAreaElement>('.nb-page-title textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(title(), '회의록');
+      title().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    mock.saveDocumentAs.mockResolvedValue(null);
+    await menu('save');
+    expect(mock.renameDocument).not.toHaveBeenCalled();
+    expect(mock.saveDocumentAs.mock.calls[0][1]).toBe('회의록.md');
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('회의록');
+  });
+
+  it('other windows with the same document get the new name', async () => {
+    const data = { document: file, name: file.name, original: CONTENT, draft: CONTENT, kind: 'file' };
+    const group = { id: 'g', version: 1, epoch: 1, editor: 'main/1', pending: null, members: ['main/1', 'other/1'], data };
+    mock.sharedSnapshot.mockResolvedValue(group);
+    mock.sharedCommit.mockImplementation(async (_view: string, next: typeof file) => ({ ...group, version: 2, data: { ...data, document: next, name: next.name } }));
+    mock.sharedUpdate.mockImplementation(async (_view: string, _epoch: number, draft: string) => ({ ...group, version: 3, data: { ...data, document: { ...file, path: '/docs/새 제목.md', name: '새 제목.md' }, name: '새 제목.md', draft } }));
+    await edit();
+    await type('새 제목'); await press('Enter');
+    expect(mock.sharedCommit).toHaveBeenCalledExactlyOnceWith('main/1', { ...file, path: '/docs/새 제목.md', name: '새 제목.md' }, CONTENT);
+    expect(location()).toBe('/docs/새 제목.md');
   });
 });

@@ -41,6 +41,12 @@
 .nb-doc *::selection { background: var(--nb-selection); }
 /* 파일 이름 제목: 본문 열 720 안, 글자 x 8(블록 6 + 글 상자 2), 제목1 크기, 배경 없음. 편집 영역 밖이라 저장되지 않는다. */
 .nb-page-title { max-width: 720px; margin: 0 auto; padding: 0 8px; font-size: 30px; line-height: 39px; font-weight: 600; color: var(--nb-text); overflow-wrap: break-word; word-break: break-word; }
+/* 편집 화면의 제목 입력칸(#124): 뒤에 같은 글을 깔아 줄 수만큼 높이가 늘어남 */
+.nb-title-field { display: grid; }
+.nb-title-field::after { content: attr(data-text) ' '; white-space: pre-wrap; visibility: hidden; }
+.nb-title-field > textarea { display: block; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: none; color: inherit; font: inherit; letter-spacing: inherit; overflow-wrap: inherit; word-break: inherit; white-space: pre-wrap; }
+.nb-title-field > *, .nb-title-field::after { grid-area: 1 / 1; min-width: 0; overflow-wrap: inherit; word-break: inherit; }
+.nb-title-field > textarea::placeholder { color: var(--nb-text-tertiary, currentColor); opacity: .5; }
 .nb-doc .ProseMirror-selectednode { outline: none; }
 /* 제목·메타데이터 고정(#118, ui/PinnedHead.tsx): 제자리에서 그대로 멈춤. 덮는 높이는 --nb-pin, 메타데이터가 멈추는 곳은 --nb-pin-under */
 .nb-head-plate { position: sticky; top: 16px; height: 0; }
