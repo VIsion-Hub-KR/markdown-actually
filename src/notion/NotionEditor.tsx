@@ -200,7 +200,7 @@ export function NotionEditor({ source, reviewBase, hideCodeShortcut, onChange, o
     onPointerDownCapture={arm}
     onKeyDownCapture={event => { if (!['Shift', 'Meta', 'Control', 'Alt', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) arm(); }}
   >
-    {title !== undefined && <PinnedHead bridge={bridge} />}
+    {title !== undefined && <PinnedHead bridge={bridge} title={title} />}
     {title !== undefined && <h1 className="nb-page-title">{editable && onRename ? <PageTitle title={title} onRename={rename} onReady={onTitleReady} onEnter={() => editor.current?.view.focus()} /> : title}</h1>}
     <div ref={docRef} className="nb-doc" />
     <div className="nb-overlay"><StickyTableHeader bridge={bridge} /><SlashMenu bridge={bridge} /><BlockControls bridge={bridge} onEditIcon={inline.hooks.openIconPicker} /><InlineMenus controller={inline} bridge={bridge} hideCodeShortcut={hideCodeShortcut} hideBoldShortcut={reviewBase !== undefined} /></div>

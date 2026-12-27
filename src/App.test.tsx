@@ -11,7 +11,7 @@ const mock = vi.hoisted(() => ({
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
   openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), takePendingPaths: vi.fn(), setWindowTheme: vi.fn(), setPageZoom: vi.fn(),
   editorSnapshot: null as string | null,
-  native: true,
+  native: true, fullscreen: undefined as undefined | ((full: boolean) => void),
   resetScrollOnMount: false,
   sharedListener: undefined as undefined | ((snapshot: SharedSnapshot) => void),
   yieldListener: undefined as undefined | (() => void),
@@ -31,6 +31,7 @@ vi.mock('./notion/NotionEditor', async importOriginal => {
 });
 vi.mock('./native', () => ({
   isNative: () => mock.native,
+  onFullscreen: async (callback: typeof mock.fullscreen) => { mock.fullscreen = callback; return () => {}; },
   onOpenPaths: async (callback: typeof mock.openListener) => { mock.openListener = callback; return () => {}; },
   onCloseRequested: async (callback: typeof mock.closeListener) => { mock.closeListener = callback; return () => {}; },
   takePendingPaths: mock.takePendingPaths, openPath: mock.openPath,
@@ -761,6 +762,39 @@ describe('desktop document lifecycle', () => {
     expect(document.documentElement.dataset.appearance).toBe('light');
     expect(host.querySelector('[aria-label="다크모드 켜기"]')).toBeTruthy();
     expect(localStorage.getItem('markdown:theme')).toBe('system');
+  });
+});
+
+describe('toolbar in the Mac title bar', () => {
+  const frame = () => host.querySelector<HTMLElement>('.tab-host')!;
+  it('leaves room for the window buttons, except in full screen where they are hidden', async () => {
+    await act(async () => { root.render(<App />); });
+    expect(frame().classList.contains('in-title-bar')).toBe(true);
+    await act(async () => { mock.fullscreen!(true); });
+    expect(frame().classList.contains('in-title-bar')).toBe(false);
+    await act(async () => { mock.fullscreen!(false); });
+    expect(frame().classList.contains('in-title-bar')).toBe(true);
+  });
+  it('moves the window by the toolbar, but not from the open menu, and by the backdrop of a dialog', async () => {
+    await act(async () => { root.render(<App />); });
+    expect(page().querySelector('.toolbar')!.getAttribute('data-tauri-drag-region')).toBe('deep');
+    expect(page().querySelector('.settings-anchor')!.getAttribute('data-tauri-drag-region')).toBe('false');
+    await act(async () => { page().querySelector<HTMLButtonElement>('.edit-toggle')!.click(); });
+    await act(async () => { page().querySelector<HTMLButtonElement>('[aria-label="테스트 문장 입력"]')!.click(); });
+    await act(async () => { mock.menuListener?.({ payload: 'close-tab' }); });
+    expect(page().querySelector('.dialog-backdrop')!.getAttribute('data-tauri-drag-region')).toBe('');
+  });
+  it('keeps the system title bar on Windows and in the browser', async () => {
+    vi.stubGlobal('navigator', { ...navigator, platform: 'Win32' });
+    await act(async () => { root.render(<App />); });
+    expect(frame().classList.contains('in-title-bar')).toBe(false);
+    expect(page().querySelector('.toolbar')!.hasAttribute('data-tauri-drag-region')).toBe(false);
+  });
+  it('tells the styles the zoom, so the toolbar keeps its height and stays in line with the window buttons', async () => {
+    await act(async () => { root.render(<App />); });
+    expect(frame().style.getPropertyValue('--zoom')).toBe('1');
+    await act(async () => { mock.menuListener?.({ payload: 'zoom-in' }); });
+    expect(frame().style.getPropertyValue('--zoom')).toBe('1.1');
   });
 });
 

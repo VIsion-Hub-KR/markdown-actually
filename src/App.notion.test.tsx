@@ -13,7 +13,7 @@ const mock = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, callback: typeof mock.menuListener) => { if (name === 'menu-action') mock.menuListener = callback; return () => {}; } }));
 vi.mock('./native', () => ({
-  isNative: () => true,
+  isNative: () => true, onFullscreen: async () => () => {},
   onOpenPaths: async () => () => {},
   onCloseRequested: async (callback: typeof mock.closeListener) => { mock.closeListener = callback; return () => {}; },
   takePendingPaths: async () => ['/docs/문서.md'], openPath: mock.openPath,

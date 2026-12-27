@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NativeDocument, ProposalAction, ProposalInfo } from '../native';
+import { dragRegion } from '../titleBar';
 import { ariaShortcut, isWindows } from '../platform';
 import { hoverTip } from './HoverTip';
 
@@ -40,7 +41,7 @@ export function ProposalDialog({ action, document, active, onCancel, onConfirm }
     window.addEventListener('keydown', keyDown, true);
     return () => window.removeEventListener('keydown', keyDown, true);
   }, [approving, active]);
-  return <div className="dialog-backdrop" onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onCancel(); }}>
+  return <div className="dialog-backdrop" {...dragRegion('')} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onCancel(); }}>
     <form className={'dialog proposal-dialog ' + action} role="dialog" aria-modal="true" aria-label={label}
       onSubmit={e => { e.preventDefault(); if (action !== 'preview') onConfirm(action, author.trim()); }}>
       <h2>{label}</h2>

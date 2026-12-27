@@ -41,12 +41,12 @@ function closedToggles(mark: Element, scroll: Element): HTMLElement[] {
 export function showReviewStop(scroll: HTMLElement, direction: 1 | -1): ReviewStop | null {
   const measure = () => {
     const origin = scroll.getBoundingClientRect().top - scroll.scrollTop;
-    return Array.from(scroll.querySelectorAll<HTMLElement>(MARK)).filter(mark => !mark.closest('.nb-overlay')).map(mark => { // not the pinned copy of a table header
+    return Array.from(scroll.querySelectorAll<HTMLElement>(MARK)).filter(mark => !mark.closest('.nb-overlay, .nb-head-bar')).map(mark => { // not the pinned copies
       const closed = closedToggles(mark, scroll);
       return { closed, top: (closed[0] ?? mark).getBoundingClientRect().top - origin };
     });
   };
-  // The fixed title and metadata cover the top: the screen starts below them.
+  // The fixed line covers the top: the screen starts below it.
   const head = headHeight(scroll.querySelector<HTMLElement>('.nb-editor'));
   const height = scroll.clientHeight - head, view = scroll.scrollTop + head;
   const atEnd = view + height >= scroll.scrollHeight - 1;

@@ -23,7 +23,7 @@ vi.mock('./notion/NotionEditor', () => ({
   },
 }));
 vi.mock('./native', () => ({
-  isNative: () => true,
+  isNative: () => true, onFullscreen: async () => () => {},
   windowLabel: () => mock.label,
   onOpenPaths: async (callback: typeof mock.open) => { mock.open = callback; return () => {}; },
   onCloseRequested: async (callback: typeof mock.close) => { mock.close = callback; return () => {}; },

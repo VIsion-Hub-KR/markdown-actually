@@ -12,7 +12,7 @@ const mock = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 vi.mock('./notion/NotionEditor', () => ({ NotionEditor: () => <div aria-label="문서 화면 테스트" /> }));
 vi.mock('./native', () => ({
-  isNative: () => mock.native,
+  isNative: () => mock.native, onFullscreen: async () => () => {},
   onOpenPaths: async () => () => {}, onCloseRequested: async () => () => {},
   takePendingPaths: mock.takePendingPaths, openPath: mock.openPath, pickAndOpen: mock.pickAndOpen,
   saveDocument: mock.saveDocument, saveDocumentAs: mock.saveDocumentAs, confirmClose: mock.confirmClose, windowShortcut: mock.windowShortcut,

@@ -35,8 +35,8 @@ export function FindBar({ open, documentKey, onClose }: Props) {
     refresh();
     let frame = 0;
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(refresh); };
-    // The overlay (menus, the pinned table header) is not document text: a redraw there must not scroll back to the match.
-    const observer = new MutationObserver(records => { if (records.some(({ target }) => !(target instanceof Element ? target : target.parentElement)?.closest('.nb-overlay'))) schedule(); });
+    // The overlay (menus, the pinned table header) and the fixed line are not document text: a redraw there must not scroll back to the match.
+    const observer = new MutationObserver(records => { if (records.some(({ target }) => !(target instanceof Element ? target : target.parentElement)?.closest('.nb-overlay, .nb-head-bar'))) schedule(); });
     observer.observe(scope, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden', 'data-open'] }); // data-open: Notion toggles
     scope.addEventListener('input', schedule);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); scope.removeEventListener('input', schedule); };
@@ -61,11 +61,8 @@ export function FindBar({ open, documentKey, onClose }: Props) {
       const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 26;
       textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 2);
     } else if (active && scope && typeof active.getBoundingClientRect === 'function') {
-      // The fixed metadata is on screen at any scroll position: only its own list may have to move.
-      const row = active.startContainer.parentElement?.closest('.nb-editor[data-head-fixed] .nb-props-row');
       const rect = active.getBoundingClientRect(), bounds = scope.getBoundingClientRect();
-      if (row) row.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-      else if (rect.height) scope.scrollTo({ top: scope.scrollTop + rect.top - bounds.top - scope.clientHeight / 2 + rect.height / 2, behavior: 'instant' });
+      if (rect.height) scope.scrollTo({ top: scope.scrollTop + rect.top - bounds.top - scope.clientHeight / 2 + rect.height / 2, behavior: 'instant' });
       if (!registry || !HighlightClass) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(active); }
     }
     return () => { registry?.delete('markdown-find'); registry?.delete('markdown-find-current'); };

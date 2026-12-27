@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
 import { HoverTip } from './components/HoverTip';
@@ -8,6 +8,7 @@ import * as native from './native';
 import type { NativeDocument } from './native';
 import { forgetRecentFile, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY, type RecentFile } from './recent';
 import { isWindows } from './platform';
+import { inTitleBar } from './titleBar';
 import { emptyInfo, insertIndexAt, moveItem, neighborAfterClose, tabIndexForDigit, type TabInfo, type TabSeed } from './tabs';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -38,6 +39,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(() => preference('markdown:theme', 'system'));
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [fullscreen, setFullscreen] = useState(false);
   const [recentFiles, setRecentFiles] = useState(readRecentFiles);
   const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
   const [sidebarOpen, setSidebarOpen] = useState(() => preference<'open' | 'closed'>('markdown:sidebar', 'open') !== 'closed');
@@ -393,6 +395,12 @@ export default function App() {
     }).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(() => {});
     return () => { disposed = true; stop?.(); };
   }, []);
+  useEffect(() => {
+    if (!inTitleBar()) return;
+    let stop: (() => void) | undefined, disposed = false;
+    void native.onFullscreen(setFullscreen).then(unlisten => { if (disposed) unlisten(); else stop = unlisten; }).catch(() => {});
+    return () => { disposed = true; stop?.(); };
+  }, []);
   const sidebarVisible = sidebarOpen && !(infos[activeId] ?? emptyInfo).empty;
   const visibleRecentFiles = useMemo(() => recentFiles.slice(0, recentLimit), [recentFiles, recentLimit]);
   const hasMoreRecentFiles = recentFiles.length > recentLimit;
@@ -435,7 +443,7 @@ export default function App() {
   />;
 
   if (!ready) return <div className="app-shell" />;
-  return <div className="tab-host">
+  return <div className={`tab-host${inTitleBar() && !fullscreen ? ' in-title-bar' : ''}`} style={{ '--zoom': zoomPercent / 100 } as CSSProperties}>
     {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={onTrashed} register={register} />)}
     {tabBar}
     <HoverTip />

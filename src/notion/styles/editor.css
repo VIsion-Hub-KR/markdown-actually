@@ -48,17 +48,19 @@
 .nb-title-field > *, .nb-title-field::after { grid-area: 1 / 1; min-width: 0; overflow-wrap: inherit; word-break: inherit; }
 .nb-title-field > textarea::placeholder { color: var(--nb-text-tertiary, currentColor); opacity: .5; }
 .nb-doc .ProseMirror-selectednode { outline: none; }
-/* 제목·메타데이터 고정(#118, ui/PinnedHead.tsx): 제자리에서 그대로 멈춤. 덮는 높이는 --nb-pin, 메타데이터가 멈추는 곳은 --nb-pin-under */
-.nb-head-plate { position: sticky; top: 16px; height: 0; }
-.nb-head-plate > div { position: absolute; top: -16px; left: calc(-1 * var(--nb-page-pad-x)); right: calc(-1 * var(--nb-page-pad-x)); height: var(--nb-pin, 0px); visibility: hidden; background: var(--nb-bg); border-bottom: 1px solid var(--nb-head-line); box-shadow: 0 4px 10px -6px rgb(0 0 0 / .18); }
-.nb-editor[data-head-fixed] > .nb-page-title { position: sticky; top: 16px; }
-.nb-editor[data-head-fixed] > .nb-doc > .nb-block:first-child:has(> .nb-props) { position: sticky; top: var(--nb-pin-under); }
-.nb-editor[data-head-fixed] > .nb-doc > .nb-block:first-child .nb-props-rows { max-height: var(--nb-pin-rows); overflow-y: auto; }
-/* 글이 밑으로 지나갈 때만 가림판을 보이고 층을 나눔: 본문 위 표시(손잡이·선택·표 조작) 1 < 가림판 2 < 제목·메타데이터 3 < 메뉴 30 */
-.nb-editor[data-head-stuck] > .nb-head-plate { z-index: 2; }
-.nb-editor[data-head-stuck] > .nb-head-plate > div { visibility: inherit; } /* visible이면 뒤에 숨긴 탭의 가림판이 앞 탭을 덮음(#122) */
-.nb-editor[data-head-stuck] > .nb-page-title,
-.nb-editor[data-head-stuck] > .nb-doc > .nb-block:first-child:has(> .nb-props) { z-index: 3; }
+/* 제목·메타데이터 한 줄 고정(#118·#126, ui/PinnedHead.tsx): 큰 제목이 지나가면 나타남. 덮는 높이는 --nb-pin */
+.nb-head-bar { position: sticky; top: 0; height: 0; }
+.nb-head-bar > div { position: absolute; top: 0; left: calc(-1 * var(--nb-page-pad-x)); right: calc(-1 * var(--nb-page-pad-x)); padding: 0 var(--nb-page-pad-x); visibility: hidden; background: var(--nb-bg); border-bottom: 1px solid var(--nb-head-line); box-shadow: 0 4px 10px -6px rgb(0 0 0 / .18); }
+.nb-head-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 720px; height: 35px; margin: 0 auto; padding: 0 8px; user-select: none; -webkit-user-select: none; }
+.nb-head-title { min-width: 0; height: 26px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--nb-text); font: inherit; font-size: 15px; line-height: 26px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.nb-head-title:hover { background: var(--nb-hover); }
+.nb-head-line > .nb-head-meta { flex: none; margin: 0 -6px 0 0; font-size: 13px; }
+.nb-head-meta[aria-expanded='true'] > .nb-props-arrow { transform: rotate(90deg); }
+.nb-head-props { max-width: 720px; margin: 0 auto; padding: 0 8px 8px; outline: none; }
+.nb-head-props > .nb-props-rows { max-height: var(--nb-pin-rows); margin: 0; overflow-y: auto; }
+/* 글이 밑으로 지나갈 때만 보이고 층을 나눔: 본문 위 표시(손잡이·선택·표 조작) 1 < 고정한 줄 2 < 메뉴 30 */
+.nb-editor[data-head-stuck] > .nb-head-bar { z-index: 2; }
+.nb-editor[data-head-stuck] > .nb-head-bar > div { visibility: inherit; } /* visible이면 뒤에 숨긴 탭의 줄이 앞 탭을 덮음(#122) */
 .nb-editor[data-head-stuck] > .nb-overlay { z-index: auto; }
 .nb-editor[data-head-stuck] > .nb-overlay > * { z-index: 30; }
 .nb-editor[data-head-stuck] > .nb-overlay > :is(.nb-sticky-table, .nb-selection, .nb-marquee, .nb-handle, .nb-table-pill, .nb-table-selection, .nb-table-resize, .nb-table-range, .nb-table-range-handle, .nb-table-drop, .nb-table-bar) { z-index: 1; }

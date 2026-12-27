@@ -107,6 +107,15 @@ export async function onWindowFocus(callback: () => void): Promise<() => void> {
   return isNative() ? getCurrentWindow().onFocusChanged(event => { if (event.payload) callback(); }) : () => {};
 }
 
+/** Tells whether the window is in full screen, now and at every change. */
+export async function onFullscreen(callback: (full: boolean) => void): Promise<() => void> {
+  if (!isNative()) return () => {};
+  const appWindow = getCurrentWindow();
+  const check = () => { void appWindow.isFullscreen().then(callback).catch(() => {}); };
+  check();
+  return appWindow.onResized(check);
+}
+
 export async function resolveLocalImage(documentPath: string, imagePath: string): Promise<string | null> {
   if (!isNative()) return null;
   return invoke('resolve_local_image', { documentPath, imagePath });

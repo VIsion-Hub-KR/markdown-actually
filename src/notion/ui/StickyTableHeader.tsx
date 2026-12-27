@@ -51,7 +51,7 @@ export function StickyTableHeader({ bridge }: { bridge: NotionBridge | null }) {
     const sync = () => {
       const view = bridge.view;
       if (!view) return;
-      const head = headHeight(frame); // the title and the metadata above the copy (#118)
+      const head = headHeight(frame); // the fixed line above the copy (#118)
       const top = (area ? area.getBoundingClientRect().top + area.clientTop : 0) + head;
       const height = (area ? area.clientHeight : window.innerHeight) - head;
       for (const table of view.dom.querySelectorAll<HTMLTableElement>('.nb-block[data-type="table"] > .nb-content[data-header-row="true"] > table')) {
@@ -89,6 +89,8 @@ export function StickyTableHeader({ bridge }: { bridge: NotionBridge | null }) {
     window.addEventListener('resize', later);
     const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later); // side panels, loaded images, toggles
     sizes?.observe(bridge.view!.dom);
+    const line = frame.querySelector(':scope > .nb-head-bar > div'); // grows with the metadata opened under it
+    if (line) sizes?.observe(line);
     const stop = bridge.subscribe(event => { if (event === 'update') later(); });
     sync();
     return () => {
