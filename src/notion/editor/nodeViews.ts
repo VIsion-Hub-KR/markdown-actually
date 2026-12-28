@@ -205,10 +205,10 @@ class CodeView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   private toolbar: HTMLElement | null = null;
-  private wrap = false;
+  private wrap = true; // long lines wrap from the start; the toolbar button turns it off for this view
   constructor(private node: PMNode, private view: EditorView, private getPos: GetPos, private hooks: NotionHooks) {
     this.contentDOM = el('code');
-    this.dom = el('div', { class: 'nb-content nb-code_block', 'data-language': String(node.attrs.language ?? '') }, el('pre', { spellcheck: 'false' }, this.contentDOM));
+    this.dom = el('div', { class: 'nb-content nb-code_block', 'data-language': String(node.attrs.language ?? ''), 'data-wrap': 'true' }, el('pre', { spellcheck: 'false' }, this.contentDOM));
     this.dom.addEventListener('mouseenter', this.show);
     this.dom.addEventListener('mouseleave', this.hide);
   }
