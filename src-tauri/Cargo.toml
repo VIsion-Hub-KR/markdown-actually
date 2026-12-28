@@ -16,6 +16,9 @@ tauri-build = { version = "=2.6.3", features = [] }
 [dependencies]
 tauri = { version = "=2.11.6", features = [] }
 tauri-plugin-dialog = "=2.7.3"
+# In-app update: a signed package from the GitHub release. 2.12 is the last line for Rust 1.88 and tauri 2.11;
+# the system TLS keeps `ring` (needs clang on Windows ARM64) out of the build.
+tauri-plugin-updater = { version = "=2.12.0", default-features = false, features = ["native-tls", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "=1.0.154"
 sha2 = "0.10"

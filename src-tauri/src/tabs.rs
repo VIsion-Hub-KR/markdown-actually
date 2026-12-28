@@ -53,6 +53,10 @@ pub fn forget_window(app: &AppHandle, label: &str) {
     if let Ok(mut tabs) = app.state::<AppState>().tabs.lock() { tabs.focus.retain(|item| item != label); tabs.windows.remove(label); tabs.seeds.remove(label); }
 }
 
+pub fn paths_of(app: &AppHandle, label: &str) -> Vec<String> {
+    registry(app).ok().and_then(|tabs| tabs.windows.get(label).map(|window| window.paths.clone())).unwrap_or_default()
+}
+
 // The window that already shows this file, so a second open goes to that tab.
 pub fn owner_of(app: &AppHandle, path: &str, except: Option<&str>) -> Option<String> {
     let tabs = app.state::<AppState>().inner().tabs.lock().ok()?;

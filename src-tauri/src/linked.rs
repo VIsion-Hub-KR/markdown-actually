@@ -172,7 +172,7 @@ fn next_quit(app: &AppHandle) {
     if let Some(label) = next {
         if let Some(window) = app.get_webview_window(&label) { let _ = window.show(); let _ = window.set_focus(); }
         request_close(app, &label);
-    } else { state.allow_exit.store(true, Ordering::SeqCst); app.exit(0); }
+    } else { crate::update::exit(app); }
 }
 
 pub fn request_quit(app: &AppHandle) {
@@ -188,7 +188,10 @@ pub fn request_quit(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn cancel_quit(app: AppHandle) { if let Ok(mut quitting) = app.state::<AppState>().quitting.lock() { *quitting = None; } }
+pub fn cancel_quit(app: AppHandle) {
+    if let Ok(mut quitting) = app.state::<AppState>().quitting.lock() { *quitting = None; }
+    crate::update::cancelled(&app);
+}
 
 // Ctrl+W / Ctrl+Q on Windows, where there is no app menu to carry them.
 #[tauri::command]
@@ -228,8 +231,9 @@ pub fn confirm_close(window: WebviewWindow, app: AppHandle, discard_approved: bo
         let hub = state.shared.lock().map_err(|_| lock_error())?;
         for view in hub.views_of(window.label()) { ensure_last_view(&hub, &view, discard_approved)?; }
     }
+    crate::update::closing(&app, window.label());
     detach_window(&app, window.label());
-    if app.webview_windows().len() <= 1 { state.allow_exit.store(true, Ordering::SeqCst); app.exit(0); return Ok(()); }
+    if app.webview_windows().len() <= 1 { crate::update::exit(&app); return Ok(()); }
     let quitting = {
         let mut quitting = state.quitting.lock().map_err(|_| lock_error())?;
         if let Some(queue) = quitting.as_mut() { queue.retain(|label| label != window.label()); true } else { false }

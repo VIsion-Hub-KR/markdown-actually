@@ -3,12 +3,14 @@ import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
 import { HoverTip } from './components/HoverTip';
 import { TabBar, type StripDrag } from './components/TabBar';
+import { UpdateCard } from './components/UpdateCard';
 import { clampPanel } from './components/PanelResizer';
 import * as native from './native';
 import type { NativeDocument } from './native';
 import { forgetRecentFile, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY, type RecentFile } from './recent';
 import { isWindows } from './platform';
 import { inTitleBar } from './titleBar';
+import { releaseUrl, useUpdate } from './updates';
 import { emptyInfo, insertIndexAt, moveItem, neighborAfterClose, tabIndexForDigit, type TabInfo, type TabSeed } from './tabs';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -49,6 +51,7 @@ export default function App() {
   const [missingPaths, setMissingPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [focusCount, setFocusCount] = useState(0);
   const [dragging, setDragging] = useState<StripDrag | null>(null);
+  const { update, download, restart } = useUpdate();
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const activeRef = useRef(activeId); activeRef.current = activeId;
   const infosRef = useRef(infos); infosRef.current = infos;
@@ -446,6 +449,7 @@ export default function App() {
   return <div className={`tab-host${inTitleBar() && !fullscreen ? ' in-title-bar' : ''}`} style={{ '--zoom': zoomPercent / 100 } as CSSProperties}>
     {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={onTrashed} register={register} />)}
     {tabBar}
+    <UpdateCard update={update} onDownload={download} onRestart={restart} onReleaseNotes={version => void native.openExternal(releaseUrl(version)).catch(showError)} />
     <HoverTip />
   </div>;
 }

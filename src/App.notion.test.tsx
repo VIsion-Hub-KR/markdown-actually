@@ -12,6 +12,8 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke })); // native pasteboard: no real clipboard is touched
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, callback: typeof mock.menuListener) => { if (name === 'menu-action') mock.menuListener = callback; return () => {}; } }));
+// These tests count native calls; update news has its own tests.
+vi.mock('./updates', () => ({ useUpdate: () => ({ update: null, download: () => {}, restart: () => {} }), releaseUrl: () => '' }));
 vi.mock('./native', () => ({
   isNative: () => true, onFullscreen: async () => () => {},
   onOpenPaths: async () => () => {},
