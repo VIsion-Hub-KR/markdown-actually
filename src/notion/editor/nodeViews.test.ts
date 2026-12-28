@@ -139,12 +139,16 @@ describe('code block (부록6D D2)', () => {
     const code = mount.querySelector<HTMLElement>('.nb-code_block')!;
     expect(code.querySelector('code')!.textContent).toBe('const a = 1');
     expect(code.querySelector('.nb-code-toolbar')).toBeNull();
+    expect(code.getAttribute('data-wrap')).toBe('true'); // long lines wrap from the start
     code.dispatchEvent(new MouseEvent('mouseenter'));
     const buttons = [...code.querySelectorAll<HTMLElement>('.nb-code-toolbar button')];
-    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['언어 선택', '복사하기', '코드 줄바꿈', '더 보기']);
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['언어 선택', '복사하기', '코드 줄바꿈 중지', '더 보기']);
     expect(buttons[0].textContent).toBe('JavaScript ⌄');
     click(buttons[0]);
     expect(openCodeLanguage).toHaveBeenCalledWith(expect.objectContaining({ pos: 0, language: 'js' }));
+    click(buttons[2]);
+    expect(code.getAttribute('data-wrap')).toBeNull();
+    expect(buttons[2].getAttribute('aria-label')).toBe('코드 줄바꿈');
     click(buttons[2]);
     expect(code.getAttribute('data-wrap')).toBe('true');
     expect(buttons[2].getAttribute('aria-label')).toBe('코드 줄바꿈 중지');
