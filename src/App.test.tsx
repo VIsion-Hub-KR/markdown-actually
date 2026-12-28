@@ -9,7 +9,7 @@ const mock = vi.hoisted(() => ({
   closeListener: undefined as undefined | ((quitting?: boolean) => void),
   menuTarget: undefined as string | undefined,
   menuListener: undefined as undefined | ((event: { payload: string }) => void),
-  openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), takePendingPaths: vi.fn(), setWindowTheme: vi.fn(), setPageZoom: vi.fn(),
+  openPendingReview: vi.fn(), openPath: vi.fn(), saveDocument: vi.fn(), saveDocumentAs: vi.fn(), confirmClose: vi.fn(), takePendingPaths: vi.fn(), setWindowTheme: vi.fn(), setPageZoom: vi.fn(),
   editorSnapshot: null as string | null,
   native: true, fullscreen: undefined as undefined | ((full: boolean) => void),
   resetScrollOnMount: false,
@@ -42,7 +42,7 @@ vi.mock('./native', () => ({
   sharedUpdate: mock.sharedUpdate, sharedRequestEdit: mock.sharedRequestEdit, sharedYield: mock.sharedYield, sharedRelease: mock.sharedRelease, sharedCommit: mock.sharedCommit, sharedReplace: mock.sharedReplace, sharedDiscard: mock.sharedDiscard, sharedDetach: mock.sharedDetach, sharedCancelRequest: mock.sharedCancelRequest, cancelQuit: mock.cancelQuit,
   onSharedDocument: async (_view: string, callback: typeof mock.sharedListener, yieldCallback: typeof mock.yieldListener) => { mock.sharedListener = callback; mock.yieldListener = yieldCallback; return () => {}; },
   existingPaths: mock.existingPaths, onWindowFocus: async (callback: typeof mock.focusListener) => { mock.focusListener = callback; return () => {}; },
-  reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: async () => null, focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
+  reportTabs: async () => {}, takeTabSeeds: async () => [], openPendingReview: mock.openPendingReview, focusOpenPath: async () => false, newWindow: vi.fn(), tabDragStart: async () => {}, onWindowEvent: async () => () => {},
 }));
 
 let host: HTMLDivElement;
@@ -63,6 +63,7 @@ beforeEach(() => {
   mock.setPageZoom.mockResolvedValue(undefined);
   mock.openListener = undefined; mock.closeListener = undefined; mock.menuListener = undefined;
   mock.editorSnapshot = null;
+  mock.openPendingReview.mockResolvedValue(null);
   mock.native = true; mock.resetScrollOnMount = false;
   mock.sharedListener = undefined; mock.yieldListener = undefined;
   mock.sharedSnapshot.mockResolvedValue(null);
@@ -450,6 +451,17 @@ describe('desktop document lifecycle', () => {
     expect(mock.confirmClose).toHaveBeenCalledOnce();
     expect(mock.sharedDiscard).not.toHaveBeenCalled();
   });
+  it('keeps the reading position when focus opens a pending draft in the editor', async () => {
+    await act(async () => { root.render(<App />); });
+    const scroll = host.querySelector<HTMLElement>('#document-scroll')!;
+    scroll.scrollTop = 410;
+    mock.resetScrollOnMount = true;
+    mock.openPendingReview.mockResolvedValueOnce({ ...first, reviewBase: first.content, content: 'new draft' });
+    await act(async () => { mock.focusListener?.(); });
+    expect(host.querySelector('[aria-label="시각 편집 테스트"]')).toBeTruthy();
+    expect(scroll.scrollTop).toBe(410);
+  });
+
   it('reloads external file changes from the toolbar and Cmd+R while preserving scroll', async () => {
     await act(async () => { root.render(<App />); });
     const reload = host.querySelector<HTMLButtonElement>('[aria-label="새로고침"]');

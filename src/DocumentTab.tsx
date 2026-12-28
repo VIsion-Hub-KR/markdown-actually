@@ -15,6 +15,7 @@ import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument }
 import * as native from './native';
 import { showReviewStop, type ReviewStop } from './reviewNav';
 import type { SharedSnapshot } from './shared';
+import { capturePosition, restorePosition, type ReadingPosition } from './readingPosition';
 import { slideTo } from './slide';
 import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
 import type { SettleTitle } from './notion/ui/PageTitle';
@@ -122,7 +123,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   const applyTitle = useRef<SettleTitle | null>(null); // the title field while editing
   const onTitleReady = useCallback((settle: SettleTitle | null) => { applyTitle.current = settle; }, []);
   const [pageCopyReady, setPageCopyReady] = useState(false);
-  const pendingScroll = useRef<number | null>(seed?.scrollTop ?? null);
+  const pendingScroll = useRef<ReadingPosition | null>(seed?.scrollTop === undefined ? null : { top: seed.scrollTop });
+  const stopRestoring = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => () => stopRestoring.current?.(), []);
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const activeRef = useRef(active); activeRef.current = active;
@@ -218,21 +221,16 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     publishShared(draft);
   }, [publishShared]);
   const restoreDocumentScroll = useCallback(() => {
-    const top = pendingScroll.current;
-    if (top === null) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (pendingScroll.current !== top) return;
-      const scroll = scrollRef.current;
-      if (scroll) {
-        const behavior = scroll.style.scrollBehavior;
-        scroll.style.scrollBehavior = 'auto';
-        scroll.scrollTop = top;
-        scroll.style.scrollBehavior = behavior;
-      }
-      pendingScroll.current = null;
-    }));
+    const saved = pendingScroll.current;
+    if (!saved || !scrollRef.current) return;
+    pendingScroll.current = null;
+    stopRestoring.current?.();
+    stopRestoring.current = restorePosition(scrollRef.current, saved);
   }, []);
-  const rememberDocumentScroll = () => { pendingScroll.current = scrollRef.current?.scrollTop ?? 0; };
+  useLayoutEffect(() => {
+    if (mode === 'source') restoreDocumentScroll();
+  }, [mode, session?.key, restoreDocumentScroll]);
+  const rememberDocumentScroll = () => { pendingScroll.current = capturePosition(scrollRef.current); };
   const onPageCopyReady = useCallback((copy: (() => Promise<void>) | null) => { pageCopy.current = copy; setPageCopyReady(!!copy); }, []);
   // The whole page in the copy formats (Notion's blocks JSON with the app heading colors), to paste into Notion at once.
   const copyPage = () => { void pageCopy.current?.().catch(error => showError(`클립보드에 복사하지 못했습니다. ${errorMessage(error)}`)); };
@@ -369,11 +367,12 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     finally { firstDuplicate.current = false; busyRef.current = false; setBusy(false); }
   }
 
-  function installDocument(document: NativeDocument | null, content: string, name: string, kind: Session['kind'], preferredMode?: Mode, scrollTop?: number) {
+  function installDocument(document: NativeDocument | null, content: string, name: string, kind: Session['kind'], preferredMode?: Mode, position?: ReadingPosition) {
     setFindOpen(false);
     setPrompt(null);
     editorSnapshot.current = null;
-    pendingScroll.current = scrollTop ?? null;
+    stopRestoring.current?.();
+    pendingScroll.current = position ?? { top: 0 };
     compositionActive.current = false;
     const next = { key: Date.now() + Math.random(), document, name, original: content, draft: content, kind };
     current.current = next;
@@ -383,7 +382,6 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     setConflictPath(null);
     setSettingsOpen(false);
     chooseMode(document?.reviewBase !== undefined ? 'edit' : preferredMode ?? 'read', content);
-    if (scrollTop === undefined) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }));
   }
 
   async function decide(action: Exclude<Prompt, 'preview'>, author: string) {
@@ -402,7 +400,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     busyRef.current = true; setBusy(true);
     try {
       const saved = await native.changeProposal(snapshot.document, action, snapshot.draft, author);
-      installDocument(saved, saved.content, saved.name, 'file', undefined, scrollRef.current?.scrollTop);
+      installDocument(saved, saved.content, saved.name, 'file', undefined, capturePosition(scrollRef.current));
       if (action === 'approve') setNotice({ kind: 'info', message: '승인한 내용을 원본에 반영했습니다.' });
     } catch (error) {
       if (isConflict(error)) setConflictPath(snapshot.document.path);
@@ -502,7 +500,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
 
   function install(next: TabSeed) {
     if (!next.session) return;
-    installDocument(next.session.document, next.session.original, next.session.name, next.session.kind, next.mode, next.scrollTop);
+    installDocument(next.session.document, next.session.original, next.session.name, next.session.kind, next.mode, next.scrollTop === undefined ? undefined : { top: next.scrollTop });
     if (next.session.draft !== next.session.original) { const changed = { ...current.current!, draft: next.session.draft }; current.current = changed; setSession(changed); }
   }
 
@@ -520,7 +518,6 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   async function replaceFromDisk(path: string): Promise<boolean> {
     const snapshot = current.current;
     if (!snapshot || busyRef.current) return false;
-    const top = scrollRef.current?.scrollTop ?? 0;
     busyRef.current = true; setBusy(true);
     try {
       await flushShared();
@@ -535,7 +532,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         // Freeze input only during the atomic hub replacement, after disk IO.
         handingOff.current = true;
         receiveShared.current(await native.sharedReplace(self.current, link.version, { document, name: document.name, original: document.content, draft: document.content, kind: 'file' }), true);
-      } else installDocument(document, document.content, document.name, 'file', modeRef.current, top);
+      } else installDocument(document, document.content, document.name, 'file', modeRef.current, capturePosition(scrollRef.current));
       setConflictPath(null);
       setNotice(null);
       return true;
@@ -552,7 +549,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     if (!snapshot?.document || snapshot.document.proposal || prompt || snapshot.draft !== snapshot.original || !safe()) return;
     try {
       const doc = await native.openPendingReview(snapshot.document.path);
-      if (doc && safe()) installDocument(doc, doc.content, doc.name, 'file');
+      if (doc && safe()) installDocument(doc, doc.content, doc.name, 'file', undefined, capturePosition(scrollRef.current));
     } catch (error) { if (safe()) showError(error); }
   }
 
