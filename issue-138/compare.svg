@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="332" viewBox="0 0 900 332">
+<rect width="900" height="332" rx="12" fill="#fafafa"/>
+<g font-family="Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="19" fill="#203048">
+<text x="32" y="44" font-size="26" font-weight="700">새로고침 전후에 읽던 문단이 움직인 거리</text>
+<text x="32" y="88">시험 조건</text>
+<text x="710" y="88" text-anchor="end">수정 전</text>
+<text x="866" y="88" text-anchor="end">수정 후</text>
+<path d="M32 100 H868 M32 158 H868 M32 222 H868 M32 286 H868" stroke="#ced6de"/>
+<g transform="translate(0,135)">
+<text x="32" y="0">문단 16개 추가</text>
+<rect x="234" y="-16" width="68.48" height="18" rx="4" fill="#d67240"/>
+<text x="710" y="0" text-anchor="end">640 px</text>
+<text x="866" y="0" text-anchor="end" fill="#007653" font-weight="700">0 px</text>
+</g><g transform="translate(0,199)">
+<text x="32" y="0">이미지 지연 표시</text>
+<rect x="234" y="-16" width="36.27" height="18" rx="4" fill="#d67240"/>
+<text x="710" y="0" text-anchor="end">339 px</text>
+<text x="866" y="0" text-anchor="end" fill="#007653" font-weight="700">0 px</text>
+</g><g transform="translate(0,263)">
+<text x="32" y="0">새 드래프트 열기</text>
+<rect x="234" y="-16" width="385.09" height="18" rx="4" fill="#d67240"/>
+<text x="710" y="0" text-anchor="end">3,599 px</text>
+<text x="866" y="0" text-anchor="end" fill="#007653" font-weight="700">0 px</text>
+</g>
+<text x="32" y="314" font-size="16" fill="#4d6070">예시 문서 160개 문단 · ELDO 화면 측정 · 0 px이면 원래 위치를 유지했습니다.</text></g></svg>
