@@ -795,6 +795,25 @@ describe('original-preserving proposals', () => {
 
   const commandD = { key: 'd', code: 'KeyD', metaKey: true };
 
+  it('keeps the same paragraph under the header when approval removes the review UI', async () => {
+    mock.openPath.mockResolvedValueOnce(proposal);
+    await act(async () => { root.render(<App />); });
+    const area = host.querySelector<HTMLElement>('#document-scroll')!;
+    area.scrollTop = 400;
+    const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!this.matches('.nb-paragraph')) return new DOMRect();
+      const y = host.querySelector('.proposal-bar') ? 410 : 360;
+      return new DOMRect(0, y - area.scrollTop, 300, 80);
+    });
+    try {
+      await press(doc(), commandE);
+      mock.changeProposal.mockResolvedValueOnce({ ...base, content: proposal.content });
+      await press(document.body, commandD);
+      expect(host.querySelector('.proposal-bar')).toBeNull();
+      expect(area.scrollTop).toBe(350);
+    } finally { geometry.mockRestore(); }
+  });
+
   it('approves once with ⌘D and cancels with Escape wherever focus is, only while the approval dialog is open', async () => {
     mock.openPath.mockResolvedValueOnce(proposal);
     await act(async () => { root.render(<App />); });
