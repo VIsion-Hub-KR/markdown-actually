@@ -5,6 +5,7 @@ mod proposal;
 mod shared;
 mod linked;
 mod tabs;
+mod update;
 #[cfg(any(windows, test))]
 mod windows_webview;
 
@@ -31,6 +32,7 @@ struct AppState {
     next_window: AtomicU64,
     quitting: Mutex<Option<Vec<String>>>,
     allow_exit: AtomicBool,
+    updates: update::Updates,
 }
 
 fn lock_error() -> FileError {
@@ -571,6 +573,7 @@ pub fn run() {
     let app = builder
         .manage(AppState::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             pick_and_open,
             open_path,
@@ -602,6 +605,9 @@ pub fn run() {
             tabs::focus_open_path,
             tabs::new_window,
             tabs::tab_drag_start,
+            update::update_state,
+            update::download_update,
+            update::restart_to_update,
             open_external,
             open_local,
             reveal_path,
@@ -619,6 +625,8 @@ pub fn run() {
             // CLI/direct binary launches may supply paths; Finder launches arrive
             // via RunEvent::Opened and are retained until the frontend subscribes.
             queue_paths(app.handle(), std::env::args_os().skip(1).map(PathBuf::from));
+            queue_paths(app.handle(), update::documents_to_reopen(app.handle()));
+            update::watch(app.handle());
             Ok(())
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
