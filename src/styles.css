@@ -208,7 +208,7 @@ button svg { flex-shrink: 0; }
   .in-title-bar .toolbar:has(.review-nav, .proposal-start) :is(.duplicate-button, .reload-button) { display: none; }
 }
 
-/* 업데이트 알림: 상태 막대(30px) 위, 오른쪽 아래. 접으면 '맨 위로' 버튼(높이 38px) 위의 작은 버튼 */
+/* 업데이트 알림: 상태 막대(30px) 위, 오른쪽 아래. 접으면 같은 자리 맨 아래의 작은 버튼이 되고, '맨 위로' 버튼이 그 위로 비켜남 */
 .update-card { position: fixed; right: 16px; bottom: 44px; z-index: 18; width: 340px; max-width: calc(100% - 32px); padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
 .update-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .update-card strong { font-size: 14px; font-weight: 600; }
@@ -222,8 +222,9 @@ button svg { flex-shrink: 0; }
 .update-bar span { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .2s ease-out; }
 .update-action { display: block; width: 100%; height: 34px; margin-top: 14px; border: 0; border-radius: 7px; background: var(--accent); color: var(--surface); font-size: 13px; font-weight: 600; }
 .update-action:hover { background: var(--accent-hover); }
-.update-chip { position: fixed; right: 16px; bottom: 98px; z-index: 18; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 12px; font-variant-numeric: tabular-nums; }
+.update-chip { position: fixed; right: 16px; bottom: 38px; z-index: 18; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 12px; font-variant-numeric: tabular-nums; }
 .update-chip:hover { background: var(--surface-hover); }
+.tab-host:has(.update-chip) .scroll-top { bottom: 48px; }
 
 /* Search highlights paint ranges without changing reader/editor DOM. */
 .find-bar { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-height: 48px; flex-shrink: 0; padding: 6px 22px; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--secondary); }
