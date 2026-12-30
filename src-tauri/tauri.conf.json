@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "마크다움",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "identifier": "com.visionhub.markdown",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -21,7 +21,7 @@
       "minWidth": 700,
       "minHeight": 500,
       "center": true,
-      "backgroundColor": "#FAF9F6",
+      "backgroundColor": "#FFFFFF",
       "dragDropEnabled": true,
       "scrollBarStyle": "fluentOverlay"
     }],

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3646"/><stop offset="1" stop-color="#0e151e"/></linearGradient>
-    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3d0e2"/></linearGradient>
-    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6b80"/><stop offset="1" stop-color="#3a4757"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0059B2"/><stop offset="1" stop-color="#073967"/></linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#DBE7F0"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DBE7F0"/><stop offset="1" stop-color="#88BDE9"/></linearGradient>
     <filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".35"/></filter>
     <clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
   </defs>
@@ -10,5 +10,5 @@
   <g clip-path="url(#body)"><path d="M924 100 L924 300 Q924 300 904 300 L744 300 Q724 300 724 280 L724 100 Z" fill="url(#fold)" opacity=".9"/></g>
   <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="3"/>
   <text x="512" y="600" text-anchor="middle" font-family="-apple-system, &quot;SF Pro Display&quot;, &quot;Helvetica Neue&quot;, sans-serif" font-size="330" font-weight="800" letter-spacing="-14" fill="url(#txt)">MD</text>
-  <rect x="412" y="676" width="200" height="26" rx="13" fill="#f2a46a"/>
+  <rect x="412" y="676" width="200" height="26" rx="13" fill="#FFEC80"/>
 </svg>
