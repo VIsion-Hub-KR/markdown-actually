@@ -236,6 +236,12 @@ export default function App() {
     let disposed = false;
     const unlisten: (() => void)[] = [];
     const keep = (stop: () => void) => { if (disposed) stop(); else unlisten.push(stop); };
+    const togglePanel = (panel: 'sidebar' | 'outline') => {
+      const tab = activeActions();
+      if (!tab || tab.composing() || tab.blocked()) return;
+      if (panel === 'sidebar') handlers.current.toggleSidebar();
+      else tab.toggleOutline();
+    };
     async function registerEvents() {
       try {
         keep(await native.onOpenPaths(paths => { void handlers.current.openPaths(paths); }));
@@ -256,7 +262,7 @@ export default function App() {
             else if (action === 'reload') void tab?.reload();
             else if (action === 'duplicate') void tab?.duplicate();
             else if (action === 'find') tab?.find();
-            else if (action === 'sidebar') h.toggleSidebar();
+            else if (action === 'sidebar' || action === 'outline') togglePanel(action);
             else if (action === 'zoom-in' || action === 'zoom-out' || action === 'zoom-reset') h.zoom(action);
           }, { target: label }));
           keep(await native.onWindowEvent<string>('focus-path', path => {
@@ -311,8 +317,14 @@ export default function App() {
       }
       const commandFind = event.key.toLowerCase() === 'f' && command && !event.shiftKey;
       if (commandFind) { own(); if (!event.repeat && !composing) tab?.find(); return; }
-      const commandSidebar = event.code === 'Backslash' && command && !event.shiftKey;
-      if (commandSidebar) { own(); if (!event.repeat && !composing) h.toggleSidebar(); return; }
+      // Option can produce ® or †. Match the physical keys and leave Ctrl+Alt to the editor on Windows.
+      const macPanel = event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey && !isWindows();
+      const sidebar = (command && !event.shiftKey && event.code === 'Backslash') || (macPanel && letter('KeyR', 'r'));
+      if (sidebar || (macPanel && letter('KeyT', 't'))) {
+        own();
+        if (!event.repeat && !event.isComposing && event.keyCode !== 229) togglePanel(sidebar ? 'sidebar' : 'outline');
+        return;
+      }
       // In a reviewable draft only, ⌘E takes precedence over the editor's inline code mark.
       if (event.metaKey && command && !event.shiftKey && (event.code === 'KeyE' || (!event.code && event.key.toLowerCase() === 'e'))
         && !event.defaultPrevented && !(event.target instanceof HTMLInputElement) && tab?.hasApprovalShortcut()) {

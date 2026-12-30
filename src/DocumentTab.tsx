@@ -85,6 +85,7 @@ export type TabActions = {
   save: (as?: boolean) => Promise<boolean>; toggleEditing: () => Promise<void>; reload: () => Promise<void>; duplicate: () => Promise<void>; find: () => void;
   close: (quitting?: boolean) => Promise<boolean>; install: (seed: TabSeed) => void; pickBrowserFile: () => void;
   notify: (message: string) => void; showError: (error: unknown) => void; composing: () => boolean; blocked: () => boolean;
+  toggleOutline: () => void;
   checkReview: () => void;
   hasApprovalShortcut: () => boolean;
   hasReview: () => boolean; moveReview: (direction: 1 | -1) => void; scrollToEnd: (direction: 1 | -1) => void;
@@ -616,8 +617,9 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     return true;
   }
   const toggleSidebar = shell.toggleSidebar;
+  const toggleOutline = () => { if (current.current) setOutlineOpen(value => !value); };
   actionRef.current = {
-    find, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
+    find, toggleOutline, save, close, toggleEditing, reload, checkReview, duplicate, yieldEditor, install, seed: tabSeed,
     hasApprovalShortcut: () => approvalShortcut && !viewer && !settingsOpen && !shared.current,
     hasReview: () => reviewing && !viewer, moveReview, scrollToEnd,
     pickBrowserFile: () => input.current?.click(),
@@ -626,7 +628,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
   };
   useEffect(() => {
     const call = <K extends keyof TabActions>(name: K) => ((...args: unknown[]) => (actionRef.current![name] as (...values: unknown[]) => unknown)(...args)) as TabActions[K];
-    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), moveReview: call('moveReview'), scrollToEnd: call('scrollToEnd'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
+    register(tabId, { save: call('save'), toggleEditing: call('toggleEditing'), hasApprovalShortcut: call('hasApprovalShortcut'), hasReview: call('hasReview'), moveReview: call('moveReview'), scrollToEnd: call('scrollToEnd'), reload: call('reload'), checkReview: call('checkReview'), duplicate: call('duplicate'), find: call('find'), toggleOutline: call('toggleOutline'), close: call('close'), install: call('install'), pickBrowserFile: call('pickBrowserFile'), notify: call('notify'), showError: call('showError'), composing: call('composing'), blocked: call('blocked'), seed: call('seed') });
     return () => register(tabId, null);
   }, [tabId, register]);
   useEffect(() => { onInfo(tabId, { name: session?.name ?? null, path: session?.document?.path ?? null, dirty, empty: session === null }); }, [tabId, onInfo, session?.name, session?.document?.path, dirty, session === null]);
@@ -720,7 +722,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     <div className="app-content" inert={guardOpen || !!conflictPath || !!prompt || (busy && !!proposal)}>
     <header className="toolbar" {...dragRegion('deep')}>
       <div className="toolbar-start">
-        {session && <button className={`icon-button sidebar-toggle ${sidebarOpen ? 'active' : ''}`} aria-label="사이드바 열기 또는 닫기" {...hoverTip('사이드바', '⌘\\')} aria-pressed={sidebarOpen} onClick={toggleSidebar}><PanelLeft size={18} /></button>}
+        {session && <button className={`icon-button sidebar-toggle ${sidebarOpen ? 'active' : ''}`} aria-label="사이드바 열기 또는 닫기" {...hoverTip('사이드바', isWindows() ? '⌘\\' : '⌘⌥R, ⌘\\')} aria-keyshortcuts={isWindows() ? 'Control+\\' : 'Meta+Alt+R Meta+\\'} aria-pressed={sidebarOpen} onClick={toggleSidebar}><PanelLeft size={18} /></button>}
         <button className="button quiet new-button" {...hoverTip('새로 만들기', '⌘T', busy)} onClick={() => void newDocument()} disabled={busy}><FilePlus2 size={17} /><span>새로 만들기</span></button>
         <button className="button quiet open-button" {...hoverTip('열기', '⌘O', busy)} onClick={() => void open()} disabled={busy}><FolderOpen size={17} /><span>열기</span></button>
         {session && <button className="button quiet save-button" {...hoverTip('저장하기', '⌘S', busy)} onClick={() => void save()} disabled={busy}><Save size={17} /><span>저장하기</span>{dirty && <span className="dirty-dot" aria-label="저장하지 않은 변경 사항" />}</button>}
@@ -737,7 +739,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
         {session && <button className="icon-button" aria-label="찾기" {...hoverTip('찾기', '⌘F')} onClick={find}><Search size={18} /></button>}
         {session && <button className="icon-button duplicate-button" aria-label="같은 문서 새 창" {...hoverTip('같은 문서 새 창', '', busy || !!proposal || !isNative())} disabled={busy || !!proposal || !isNative()} onClick={() => void duplicate()}><CopyPlus size={18} /></button>}
         {session && <button className="icon-button reload-button" aria-label="새로고침" {...hoverTip('새로고침', '⌘R', busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current))} aria-keyshortcuts={ariaShortcut('Meta+R')} disabled={busy || !session.document || !!(sharedInfo?.editor && sharedInfo.editor !== self.current)} onClick={() => void reload()}><RefreshCw size={18} /></button>}
-        {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} {...hoverTip('목차')} aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={() => setOutlineOpen(value => !value)}><List size={19} /></button>}
+        {session && <button className={`icon-button outline-toggle ${outlineOpen ? 'active' : ''}`} {...hoverTip('목차', isWindows() ? '' : '⌘⌥T')} aria-keyshortcuts={isWindows() ? undefined : 'Meta+Alt+T'} aria-label="목차 열기 또는 닫기" aria-pressed={outlineOpen} onClick={toggleOutline}><List size={19} /></button>}
         {session?.document && isNative() && !isWindows() && <button className="icon-button" aria-label="휴지통으로 이동" {...hoverTip(trashUnavailable ?? '휴지통으로 이동', '', busy || !!trashUnavailable)} disabled={busy || !!trashUnavailable} onClick={() => void trash()}><Trash2 size={18} /></button>}
         {session && <button className={`button edit-toggle ${mode !== 'read' ? 'editing' : ''}`} aria-label={editLabel}
           {...hoverTip(editLabel, approvalShortcut ? '⌘E, ⌘↵' : '⌘↵', busy || approvalDisabled)}

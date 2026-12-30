@@ -3,7 +3,7 @@ import type { Command } from '@milkdown/kit/prose/state';
 import { targetContainers } from './selection';
 import { isToggleLike } from './structure';
 
-// ⌘Enter (check a to-do, open/close a toggle; nothing in code) and ⌘⌥T (all toggles). REA §4-4, 부록6D D3-02, D4-02, 추가측정 L-26
+// ⌘Enter (check a to-do, open/close a toggle; nothing in code) and ⌘⌥⇧T (all toggles). REA §4-4, 부록6D D3-02, D4-02, 추가측정 L-26
 
 /** ⌘Enter on to-dos and toggles; the caret stays. Code: consumed, nothing happens. */
 export const toggleBlockState: Command = (state, dispatch) => {
@@ -25,7 +25,7 @@ export const toggleBlockState: Command = (state, dispatch) => {
   return true;
 };
 
-/** ⌘⌥T: open every toggle (and toggle heading) when any is closed, otherwise close them all. 부록6D D4 */
+/** ⌘⌥⇧T: open every toggle (and toggle heading) when any is closed, otherwise close them all. 부록6D D4 */
 export const toggleAllToggles: Command = (state, dispatch) => {
   const toggles: Array<{ pos: number; node: PMNode }> = [];
   state.doc.descendants((node, pos) => {
