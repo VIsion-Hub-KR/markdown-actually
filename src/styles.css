@@ -219,10 +219,17 @@ button svg { flex-shrink: 0; }
 }
 
 /* 업데이트 알림: 상태 막대(30px) 위, 오른쪽 아래. 접으면 같은 자리 맨 아래의 작은 버튼이 되고, '맨 위로' 버튼이 그 위로 비켜남 */
-.update-card { position: fixed; right: 16px; bottom: 44px; z-index: 18; width: 340px; max-width: calc(100% - 32px); padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
+.update-card { position: fixed; right: 16px; bottom: 44px; z-index: 18; width: 358px; max-height: calc(100vh - 64px); overflow-y: auto; overscroll-behavior: contain; max-width: calc(100% - 32px); padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
 .update-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .update-card strong { font-size: 14px; font-weight: 600; }
 .update-card p { margin: 0 0 8px; color: var(--secondary); line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.update-version { margin: 0 0 12px; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.update-version b { color: var(--accent); }
+.update-changes { margin-bottom: 10px; padding: 12px; border-radius: 9px; background: var(--surface-muted); }
+.update-changes h2 { margin: 0 0 6px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.update-changes ul { max-height: min(26vh, 180px); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding-left: 17px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+.update-changes li + li { margin-top: 5px; }
+.update-changes li::marker { color: var(--accent); }
 .update-card small { display: block; color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .update-fold { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -4px -4px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--secondary); }
 .update-fold:hover { background: var(--surface-hover); color: var(--text); }

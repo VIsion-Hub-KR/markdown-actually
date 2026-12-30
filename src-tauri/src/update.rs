@@ -22,7 +22,7 @@ const REOPEN_WITHIN: Duration = Duration::from_secs(10 * 60);
 pub enum Phase { #[default] None, Available, Downloading, Installing, Ready, Failed }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-pub struct View { phase: Phase, version: String, percent: Option<u8>, message: Option<String> }
+pub struct View { phase: Phase, version: String, notes: Option<String>, percent: Option<u8>, message: Option<String> }
 
 #[derive(Default)]
 pub struct Updates {
@@ -67,8 +67,9 @@ async fn check(app: &AppHandle) {
     change(app, |view| {
         // A download may have started meanwhile, and a failure message stays until something newer comes out.
         if !waiting(view.phase) || (view.phase == Phase::Failed && view.version == version) { return; }
+        let notes = found.body.as_deref().map(|text| text.chars().take(2000).collect());
         *hold(&app.state::<AppState>().updates.update) = Some(found);
-        *view = View { phase: Phase::Available, version, ..View::default() };
+        *view = View { phase: Phase::Available, version, notes, ..View::default() };
     });
 }
 
@@ -77,13 +78,17 @@ pub fn update_state(app: AppHandle) -> View { hold(&app.state::<AppState>().upda
 
 #[tauri::command]
 pub async fn download_update(app: AppHandle) {
-    let Some(update) = hold(&app.state::<AppState>().updates.update).clone() else { return; };
-    let mut started = false; // two windows may both be asked
+    // Select the package and its displayed notes under the same view lock as check().
+    let mut selected = None;
     change(&app, |view| if matches!(view.phase, Phase::Available | Phase::Failed) {
-        started = true;
-        *view = View { phase: Phase::Downloading, version: update.version.clone(), percent: Some(0), message: None };
+        selected = hold(&app.state::<AppState>().updates.update).clone();
+        if selected.is_some() {
+            view.phase = Phase::Downloading;
+            view.percent = Some(0);
+            view.message = None;
+        }
     });
-    if !started { return; }
+    let Some(update) = selected else { return; };
     // Opened straight from the downloads folder, macOS runs a read-only copy that cannot be replaced.
     #[cfg(target_os = "macos")]
     if std::env::current_exe().is_ok_and(|exe| exe.to_string_lossy().contains("/AppTranslocation/")) {

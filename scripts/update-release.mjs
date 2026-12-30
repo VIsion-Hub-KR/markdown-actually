@@ -21,6 +21,13 @@ const run = (command, list, options = {}) => execFileSync(command, list, { encod
 
 const config = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
 const version = args.version ?? config.version;
+// The same version's text is bundled for offline display after the restart.
+const changes = JSON.parse(readFileSync(join(root, 'src/releaseNotes.json'), 'utf8'))[version];
+if (!Array.isArray(changes) || !changes.length || changes.some(line => typeof line !== 'string' || !line.trim() || /[\r\n]/.test(line))) {
+  stop(`src/releaseNotes.json에 ${version}의 변경 내용을 항목별로 입력해 주세요.`);
+}
+const notes = changes.join('\n');
+if ([...notes].length > 2000) stop('업데이트 알림은 2,000자 이내로 작성해 주세요.');
 const app = resolve(args.app), out = resolve(args.out);
 const built = run('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleShortVersionString', join(app, 'Contents/Info.plist')]);
 if (built !== version) stop(`앱의 버전(${built})이 배포할 버전(${version})과 다릅니다.`);
@@ -52,6 +59,6 @@ try {
   for (const [platform, file] of [['windows-x86_64', args.x64], ['windows-aarch64', args.arm64]]) {
     if (file) platforms[platform] = { signature: signature(resolve(file)), url: `${args.base}/v${version}-windows/${basename(file)}` };
   }
-  writeFileSync(join(out, 'latest.json'), `${JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2)}\n`);
+  writeFileSync(join(out, 'latest.json'), `${JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }, null, 2)}\n`);
   console.log(`${archive}\n${join(out, 'latest.json')}\n대상: ${Object.keys(platforms).join(', ')}`);
 } finally { rmSync(work, { recursive: true, force: true }); }

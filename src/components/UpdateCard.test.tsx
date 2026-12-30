@@ -26,7 +26,7 @@ describe('update card', () => {
   });
   it('offers the version, its release notes and the download', async () => {
     await show(state({}));
-    expect(host.textContent).toContain('마크다움 v0.4.0 버전을 설치할 수 있습니다.');
+    expect(host.textContent).toContain('→ v0.4.0');
     await press('릴리스 노트'); expect(calls.notes).toHaveBeenCalledWith('0.4.0');
     await press('다운로드'); expect(calls.download).toHaveBeenCalledOnce();
   });
@@ -57,4 +57,29 @@ describe('update card', () => {
     await show(state({})); await act(async () => host.querySelector<HTMLButtonElement>('.update-chip')!.click());
     expect(host.querySelector('.update-card')).not.toBeNull();
   });
+});
+
+it('keeps the same plain-text changes through download, installation and restart', async () => {
+  for (const phase of ['available', 'downloading', 'installing', 'ready'] as const) {
+    await show(state({ phase, notes: '사이드바를 엽니다.\n\n<img src=x>\n' }));
+    expect(host.querySelector('.update-version')?.textContent).toContain('→ v0.4.0');
+    expect([...host.querySelectorAll('li')].map(el => el.textContent)).toEqual(['사이드바를 엽니다.', '<img src=x>']);
+    expect(host.querySelector('img')).toBeNull();
+  }
+  await show(state({ version: '0.5.0', notes: '   ' }));
+  expect(host.querySelector('ul')).toBeNull();
+  expect(button('다운로드')).toBeDefined();
+});
+
+it('shows the installed version even if its download was folded, and dismisses without restarting', async () => {
+  await show(state({}));
+  await press('업데이트 알림 접기');
+  await show(state({ phase: 'installed', notes: '목차를 열 수 있습니다.' }));
+  expect(host.textContent).toContain('목차를 열 수 있습니다.');
+  expect(button('다시 시작')).toBeUndefined();
+  await press('확인');
+  expect(host.innerHTML).toBe('');
+  expect(calls.restart).not.toHaveBeenCalled();
+  await show(state({ version: '0.5.0' }));
+  expect(button('다운로드')).toBeDefined();
 });
