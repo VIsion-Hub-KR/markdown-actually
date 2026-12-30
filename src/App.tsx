@@ -51,7 +51,7 @@ export default function App() {
   const [missingPaths, setMissingPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [focusCount, setFocusCount] = useState(0);
   const [dragging, setDragging] = useState<StripDrag | null>(null);
-  const { update, download, restart } = useUpdate();
+  const { update, download, restart } = useUpdate(label);
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const activeRef = useRef(activeId); activeRef.current = activeId;
   const infosRef = useRef(infos); infosRef.current = infos;
