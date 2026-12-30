@@ -5,6 +5,7 @@ import { keydownHandler } from '@milkdown/kit/prose/keymap';
 import type { Schema } from '@milkdown/kit/prose/model';
 import { Plugin, type Command } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
+import { isWindows } from '../platform';
 import { toggleAllToggles, toggleBlockState } from './commands/blockState';
 import { duplicateBlocks } from './commands/duplicate';
 import { indent, outdent } from './commands/indent';
@@ -52,7 +53,6 @@ export function notionKeymap(schema: Schema = notionSchema, hooks: NotionKeymapH
     'Mod-Shift-ArrowUp': moveBlockUp,
     'Mod-Shift-ArrowDown': moveBlockDown,
     'Mod-Enter': toggleBlockState,
-    'Mod-Alt-t': toggleAllToggles,
     'Mod-b': toggleBold,
     'Mod-i': toggleItalic,
     'Mod-u': toggleUnderline,
@@ -65,6 +65,9 @@ export function notionKeymap(schema: Schema = notionSchema, hooks: NotionKeymapH
     // Always consumed: otherwise prosemirror-keymap retries Shift+⌘Z as ⌘Z and undoes when there is nothing to redo.
     'Mod-Shift-z': (state, dispatch) => { redo(state, dispatch); return true; },
   };
+  // The Mac app reserves ⌘⌥T for the document outline.
+  if (!isWindows()) bindings['Meta-Alt-Shift-t'] = toggleAllToggles;
+  if (!isMac) bindings['Ctrl-Alt-t'] = toggleAllToggles;
   // ⌘⌥0~8 turn the block into another kind; ⌘⌥9 (new page) is intentionally not mapped. K-1, K-3
   for (let digit = 0; digit <= 8; digit++) bindings[`Mod-Alt-${digit}`] = turnIntoForShortcut(digit);
   const handleKeyDown = keydownHandler(bindings);

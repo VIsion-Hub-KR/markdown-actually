@@ -182,6 +182,27 @@ describe('App with the Notion editor', () => {
     expect(doc().getAttribute('contenteditable')).toBe('true'); // a failed copy keeps editing
   });
 
+  it('separates the Mac outline shortcut from opening all toggles while editing', async () => {
+    await act(async () => { root.render(<App />); });
+    await menu('toggle-edit');
+    const pressT = async (shiftKey: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: '†', code: 'KeyT', keyCode: 84, metaKey: true, altKey: true, shiftKey, bubbles: true, cancelable: true });
+      await act(async () => { doc().dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
+    };
+    const opened = () => doc().querySelector('.nb-heading[data-toggle="true"]')!.getAttribute('data-open') === 'true';
+    await pressT(false);
+    expect(host.querySelector('aside.outline')).toBeTruthy();
+    expect(opened()).toBe(false);
+    await pressT(true);
+    expect(opened()).toBe(true);
+    expect(host.querySelector('aside.outline')).toBeTruthy();
+    await pressT(false);
+    expect(host.querySelector('aside.outline')).toBeNull();
+    expect(opened()).toBe(true);
+    expect(dirty()).toBe(false);
+  });
+
   it('opening, reading, toggles, edit and back, and closing an unchanged file never dirties or writes it', async () => {
     await act(async () => { root.render(<App />); });
     // Reading: a click and a toggle open/close change only view state.

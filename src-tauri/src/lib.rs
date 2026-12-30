@@ -541,7 +541,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "보기",
         true,
         &[
-            &MenuItem::with_id(app, "sidebar", "사이드바", true, Some("CmdOrCtrl+Backslash"))?,
+            &MenuItem::with_id(app, "sidebar", "사이드바", true, Some("CmdOrCtrl+Alt+R"))?,
+            &MenuItem::with_id(app, "outline", "목차", true, Some("CmdOrCtrl+Alt+T"))?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "zoom-in", "확대", true, Some("CmdOrCtrl+="))?,
             &MenuItem::with_id(app, "zoom-out", "축소", true, Some("CmdOrCtrl+-"))?,
@@ -632,7 +633,7 @@ pub fn run() {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "quit" => linked::request_quit(app),
             "close" => { if let Some(label) = linked::active_label(app) { linked::request_close(app, &label); } },
-            action @ ("new" | "new-window" | "close-tab" | "reopen-tab" | "next-tab" | "previous-tab" | "open" | "reload" | "duplicate" | "find" | "save" | "save-as" | "toggle-edit" | "sidebar" | "zoom-in" | "zoom-out" | "zoom-reset") => {
+            action @ ("new" | "new-window" | "close-tab" | "reopen-tab" | "next-tab" | "previous-tab" | "open" | "reload" | "duplicate" | "find" | "save" | "save-as" | "toggle-edit" | "sidebar" | "outline" | "zoom-in" | "zoom-out" | "zoom-reset") => {
                 if let Some(label) = linked::active_label(app) { let _ = app.emit_to(&label, "menu-action", action); }
             }
             _ => {}
