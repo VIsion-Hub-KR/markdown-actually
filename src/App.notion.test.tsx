@@ -185,8 +185,9 @@ describe('App with the Notion editor', () => {
   it('separates the Mac outline shortcut from opening all toggles while editing', async () => {
     await act(async () => { root.render(<App />); });
     await menu('toggle-edit');
-    const pressT = async (shiftKey: boolean) => {
-      const event = new KeyboardEvent('keydown', { key: '†', code: 'KeyT', keyCode: 84, metaKey: true, altKey: true, shiftKey, bubbles: true, cancelable: true });
+    // ProseMirror resolves Mod to Ctrl in jsdom. The window panel shortcut uses Mac modifiers.
+    const pressT = async (allToggles: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: allToggles ? 't' : 'T', code: 'KeyT', keyCode: 84, metaKey: !allToggles, shiftKey: !allToggles, ctrlKey: allToggles, altKey: allToggles, bubbles: true, cancelable: true });
       await act(async () => { doc().dispatchEvent(event); });
       expect(event.defaultPrevented).toBe(true);
     };

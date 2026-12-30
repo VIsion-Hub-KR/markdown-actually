@@ -317,8 +317,14 @@ export default function App() {
       }
       const commandFind = event.key.toLowerCase() === 'f' && command && !event.shiftKey;
       if (commandFind) { own(); if (!event.repeat && !composing) tab?.find(); return; }
-      // Option can produce ® or †. Match the physical keys and leave Ctrl+Alt to the editor on Windows.
-      const macPanel = event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey && !isWindows();
+      // The Mac outline uses ⌘⇧T. Add Option to reopen a tab; Windows keeps Ctrl+Shift+T.
+      const macShift = event.metaKey && event.shiftKey && !event.ctrlKey && !isWindows();
+      if (macShift && event.altKey && letter('KeyT', 't')) {
+        own();
+        if (!event.repeat && !composing && event.keyCode !== 229 && !tab?.blocked()) h.reopenTab();
+        return;
+      }
+      const macPanel = macShift && !event.altKey;
       const sidebar = (command && !event.shiftKey && event.code === 'Backslash') || (macPanel && letter('KeyR', 'r'));
       if (sidebar || (macPanel && letter('KeyT', 't'))) {
         own();
@@ -444,7 +450,7 @@ export default function App() {
     rememberRecent: (file: RecentFile) => setRecentFiles(rememberRecentFile(file)),
     renamed: (from, to) => {
       setRecentFiles(forgetRecentFile(from));
-      closedPaths.current = closedPaths.current.map(path => path === from ? to : path); // ⌘⇧T
+      closedPaths.current = closedPaths.current.map(path => path === from ? to : path); // ⌘⌥⇧T
     },
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),

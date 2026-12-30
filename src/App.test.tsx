@@ -832,14 +832,14 @@ describe('toolbar and recent-file sidebar', () => {
     expect(start.map(item => item.getAttribute('aria-label') ?? item.className)).toEqual(['사이드바 열기 또는 닫기', 'button quiet new-button', 'button quiet open-button', 'button quiet save-button', 'button proposal-start']);
     expect(host.querySelector('.app-mark')).toBeNull();
     const tip = ({ dataset, title }: HTMLElement) => dataset.tip ? [dataset.tip, dataset.tipKeys].filter(Boolean).join(' ') : title;
-    expect(tip(toggle()!)).toBe('사이드바 ⌘⌥R, ⌘\\');
+    expect(tip(toggle()!)).toBe('사이드바 ⌘⇧R, ⌘\\');
     expect(tip(toolbarButton('새로 만들기')!)).toBe('새로 만들기 ⌘T');
     expect(tip(toolbarButton('열기')!)).toBe('열기 ⌘O');
     expect(tip(toolbarButton('저장하기')!)).toBe('저장하기 ⌘S');
     expect(toolbarButton('파일 열기')).toBeUndefined();
     const end = Array.from(host.querySelectorAll<HTMLButtonElement>('.toolbar-end > button'));
     expect(end.map(button => button.getAttribute('aria-label'))).toEqual(['페이지 전체 복사', '찾기', '같은 문서 새 창', '새로고침', '목차 열기 또는 닫기', '휴지통으로 이동', '문서 편집', '다크모드 켜기']);
-    expect(end.slice(0, 5).map(tip)).toEqual(['페이지 전체 복사', '찾기 ⌘F', '같은 문서 새 창', '새로고침 ⌘R', '목차 ⌘⌥T']);
+    expect(end.slice(0, 5).map(tip)).toEqual(['페이지 전체 복사', '찾기 ⌘F', '같은 문서 새 창', '새로고침 ⌘R', '목차 ⌘⇧T']);
     expect(host.querySelector('.toolbar-end')!.lastElementChild?.className).toBe('settings-anchor');
   });
 
@@ -1055,8 +1055,8 @@ describe('toolbar and recent-file sidebar', () => {
   it('routes Mac panel shortcuts by key position without reloading or creating tabs', async () => {
     await act(async () => { root.render(<App />); });
     const outline = () => page().querySelector('aside.outline');
-    const chord = { metaKey: true, altKey: true };
-    expect((await press({ ...chord, code: 'KeyR', key: '®' })).defaultPrevented).toBe(true);
+    const chord = { metaKey: true, shiftKey: true };
+    expect((await press({ ...chord, code: 'KeyR', key: 'R' })).defaultPrevented).toBe(true);
     expect(sidebar()).toBeNull();
     expect(outline()).toBeNull();
     expect((await press({ ...chord, code: 'KeyT', key: 'ㅅ' })).defaultPrevented).toBe(true);
@@ -1076,7 +1076,7 @@ describe('toolbar and recent-file sidebar', () => {
     expect(page().querySelector('aside.outline')).toBeTruthy();
     await act(async () => { mock.openListener?.(['/second.md']); });
     expect(page().querySelector('aside.outline')).toBeNull();
-    await press({ metaKey: true, altKey: true, code: 'KeyT', key: '†' });
+    await press({ metaKey: true, shiftKey: true, code: 'KeyT', key: 'T' });
     expect(host.querySelectorAll('aside.outline')).toHaveLength(2);
     await act(async () => { mock.menuListener?.({ payload: 'outline' }); });
     expect(page().querySelector('aside.outline')).toBeNull();
@@ -1086,9 +1086,9 @@ describe('toolbar and recent-file sidebar', () => {
   it('ignores repeats, composition and unrelated modifiers for panel shortcuts', async () => {
     await act(async () => { root.render(<App />); });
     for (const key of ['r', 't']) {
-      for (const options of [{ repeat: true }, { isComposing: true }, { shiftKey: true }, { ctrlKey: true }, { metaKey: false }]) {
-        const event = await press({ metaKey: true, altKey: true, key, ...options });
-        if (options.shiftKey || options.ctrlKey || options.metaKey === false) expect(event.defaultPrevented).toBe(false);
+      for (const options of [{ repeat: true }, { isComposing: true }, { shiftKey: false, altKey: true }, { ctrlKey: true }, { metaKey: false }]) {
+        const event = await press({ metaKey: true, shiftKey: true, key, ...options });
+        if (options.altKey || options.ctrlKey || options.metaKey === false) expect(event.defaultPrevented).toBe(false);
         expect(sidebar()).toBeTruthy();
         expect(page().querySelector('aside.outline')).toBeNull();
       }

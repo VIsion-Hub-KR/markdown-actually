@@ -60,7 +60,7 @@ describe('Inline formats (REA §4-4, 부록6C §3)', () => {
   });
 });
 
-describe('⌘Enter, ⌘⌥⇧T (REA §4-4, 부록6D D3·D4, L-26)', () => {
+describe('⌘Enter, ⌘⌥T (REA §4-4, 부록6D D3·D4, L-26)', () => {
   it('D3-02 ⌘Enter checks / unchecks a to-do; the caret stays', () => {
     const next = press(stateOf('- [ ] 할‸ 일'), 'Mod-Enter');
     expect(md(next)).toBe('- [x] 할‸ 일');
@@ -76,13 +76,11 @@ describe('⌘Enter, ⌘⌥⇧T (REA §4-4, 부록6D D3·D4, L-26)', () => {
     expect(md(code)).toBe('```js\na‸\n```');
     expect(run(stateOf('가‸'), toggleBlockState).handled).toBe(false);
   });
-  it('D4 ⌘⌥⇧T opens every toggle when one is closed, then closes them all', () => {
+  it('D4 ⌘⌥T opens every toggle when one is closed, then closes them all', () => {
     const source = '<toggle>\n하나\n\n안\n</toggle>\n\n<toggle heading="h1">\n둘\n\n안\n</toggle>';
-    const initial = stateOf(source, { open: ['하나'] });
-    const opened = press(initial, 'Meta-Alt-Shift-t');
+    const opened = press(stateOf(source, { open: ['하나'] }), 'Mod-Alt-t');
     const states = (s: typeof opened) => ['하나', '둘'].map(text => findBlock(s.doc, text).node.firstChild!.attrs.open);
     expect(states(opened)).toEqual([true, true]);
-    expect(states(press(initial, 'Ctrl-Alt-t'))).toEqual([true, true]);
     expect(states(run(opened, toggleAllToggles))).toEqual([false, false]);
   });
   it('⌘Enter on selected blocks toggles each to-do', () => {
