@@ -225,7 +225,18 @@ describe('closing tabs', () => {
     expect(mock.saveDocument).not.toHaveBeenCalled();
   });
 
-  it('⌘⇧T reopens the last closed file', async () => {
+  it('⌘⇧T toggles the outline without reopening a file and ⌘⌥⇧T reopens it', async () => {
+    await openAll('/docs/b.md');
+    await menu('close-tab');
+    await key({ key: 'T', code: 'KeyT', metaKey: true, shiftKey: true });
+    expect(names()).toEqual(['a']);
+    expect(page().querySelector('aside.outline')).toBeTruthy();
+    await key({ key: 'T', code: 'KeyT', metaKey: true, shiftKey: true, altKey: true });
+    expect(names()).toEqual(['a', 'b']);
+    expect(activeName()).toBe('b');
+  });
+
+  it('the menu reopens the last closed file', async () => {
     await openAll('/docs/b.md');
     await menu('close-tab');
     expect(names()).toEqual(['a']);

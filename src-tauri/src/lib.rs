@@ -509,7 +509,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "close-tab", "탭 닫기", true, Some("CmdOrCtrl+W"))?,
             &MenuItem::with_id(app, "close", "창 닫기", true, Some("CmdOrCtrl+Shift+W"))?,
-            &MenuItem::with_id(app, "reopen-tab", "닫은 탭 다시 열기", true, Some("CmdOrCtrl+Shift+T"))?,
+            &MenuItem::with_id(app, "reopen-tab", "닫은 탭 다시 열기", true, Some("CmdOrCtrl+Alt+Shift+T"))?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -541,8 +541,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "보기",
         true,
         &[
-            &MenuItem::with_id(app, "sidebar", "사이드바", true, Some("CmdOrCtrl+Alt+R"))?,
-            &MenuItem::with_id(app, "outline", "목차", true, Some("CmdOrCtrl+Alt+T"))?,
+            &MenuItem::with_id(app, "sidebar", "사이드바", true, Some("CmdOrCtrl+Shift+R"))?,
+            &MenuItem::with_id(app, "outline", "목차", true, Some("CmdOrCtrl+Shift+T"))?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "zoom-in", "확대", true, Some("CmdOrCtrl+="))?,
             &MenuItem::with_id(app, "zoom-out", "축소", true, Some("CmdOrCtrl+-"))?,
