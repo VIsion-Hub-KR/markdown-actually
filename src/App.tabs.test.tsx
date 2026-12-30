@@ -70,6 +70,34 @@ const menu = async (payload: string) => { await act(async () => { mock.menu?.({ 
 const pointer = (target: Element, type: string, init: MouseEventInit) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, ...init }));
 async function openAll(...paths: string[]) { await act(async () => { root.render(<App />); }); for (const path of paths) await act(async () => { mock.open?.([path]); }); }
 
+describe('zoom with documents in back tabs', () => {
+  const zoomText = (tab: Element) => tab.querySelector('[aria-label="확대 비율"]')!.textContent;
+  it('leaves a back tab alone until it comes forward, then shows the new scale and the place the reader left', async () => {
+    await openAll('/docs/b.md');
+    const back = page(), area = back.querySelector<HTMLElement>('.document-scroll')!;
+    area.scrollTop = 1494;
+    await act(async () => { area.dispatchEvent(new Event('scroll')); });
+    await key({ key: '1', code: 'Digit1', metaKey: true });
+    expect(back.classList.contains('inactive')).toBe(true);
+    await key({ key: '=', metaKey: true });
+    expect(zoomText(page())).toBe('110%');
+    expect(zoomText(back)).toBe('100%');
+    expect(back.classList.contains('resting')).toBe(true);
+    expect(page().classList.contains('resting')).toBe(false);
+    area.scrollTop = 1359; // what WebKit gives for the page it did not lay out
+    await act(async () => { area.dispatchEvent(new Event('scroll')); });
+    const scrollTo = vi.spyOn(area, 'scrollTo').mockImplementation(() => {});
+    await key({ key: '2', code: 'Digit2', metaKey: true });
+    expect(page()).toBe(back);
+    expect(back.classList.contains('resting')).toBe(false);
+    expect(zoomText(back)).toBe('110%');
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1494, left: 0, behavior: 'instant' });
+    await key({ key: '1', code: 'Digit1', metaKey: true });
+    await key({ key: '2', code: 'Digit2', metaKey: true });
+    expect(scrollTo).toHaveBeenCalledTimes(1); // same scale: the browser kept the place
+  });
+});
+
 describe('documents open as tabs', () => {
   it('opens each new file in its own tab, puts a second open of the same file on its tab and keeps every document mounted', async () => {
     await openAll('/docs/b.md', '/docs/c.md');

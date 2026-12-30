@@ -19,6 +19,9 @@ export function scrollArea(frame: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** True for a page in a tab behind another one. Measuring it would lay the whole hidden document out. */
+export const inBackTab = (frame: Element | null | undefined) => !!frame?.closest('.tab-page.inactive');
+
 /** Height at the top of the scroll area covered by the fixed line, with the metadata opened under it (0 = no line). */
 export const headHeight = (frame: HTMLElement | null | undefined) => parseFloat(frame?.style.getPropertyValue('--nb-pin') ?? '') || 0;
 

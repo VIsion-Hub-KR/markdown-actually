@@ -135,15 +135,32 @@ describe('desktop document lifecycle', () => {
     expect(host.textContent).toContain('모든 변경 사항 저장됨');
   });
 
-  it('serializes rapid zoom commands, clamps the range and uses the same native menu actions', async () => {
+  it('joins rapid zoom commands, clamps the range and uses the same native menu actions', async () => {
     await act(async () => { root.render(<App />); });
     await act(async () => { for (let i = 0; i < 20; i++) mock.menuListener?.({ payload: 'zoom-in' }); });
     expect(host.querySelector('[aria-label="확대 비율"]')?.textContent).toBe('200%');
-    expect(mock.setPageZoom.mock.calls.map(call => call[0])).toEqual([1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]);
+    expect(mock.setPageZoom.mock.calls.map(call => call[0])).toEqual([1.1, 2]); // one step at once, then straight to the last one
     await act(async () => { for (let i = 0; i < 30; i++) mock.menuListener?.({ payload: 'zoom-out' }); });
     expect(host.querySelector('[aria-label="확대 비율"]')?.textContent).toBe('50%');
     expect(mock.setPageZoom).toHaveBeenLastCalledWith(0.5);
     await act(async () => { mock.menuListener?.({ payload: 'zoom-reset' }); });
+    expect(host.querySelector('[aria-label="확대 비율"]')?.textContent).toBe('100%');
+  });
+
+  it('goes straight to the last scale when more keys arrive while a scale is being applied', async () => {
+    await act(async () => { root.render(<App />); });
+    const applied: (() => void)[] = [];
+    mock.setPageZoom.mockImplementation(() => new Promise<void>(resolve => applied.push(resolve)));
+    const press = (action: string) => act(async () => { mock.menuListener?.({ payload: action }); });
+    for (let i = 0; i < 5; i++) await press('zoom-in');
+    expect(mock.setPageZoom.mock.calls).toEqual([[1.1]]);
+    await act(async () => { applied.shift()!(); });
+    expect(mock.setPageZoom.mock.calls).toEqual([[1.1], [1.5]]);
+    await press('zoom-reset');
+    await act(async () => { applied.shift()!(); });
+    await act(async () => { applied.shift()!(); });
+    expect(mock.setPageZoom.mock.calls).toEqual([[1.1], [1.5], [1]]);
+    expect(applied).toHaveLength(0);
     expect(host.querySelector('[aria-label="확대 비율"]')?.textContent).toBe('100%');
   });
 
@@ -804,9 +821,12 @@ describe('toolbar in the Mac title bar', () => {
   });
   it('tells the styles the zoom, so the toolbar keeps its height and stays in line with the window buttons', async () => {
     await act(async () => { root.render(<App />); });
-    expect(frame().style.getPropertyValue('--zoom')).toBe('1');
+    const scales = () => ['.toolbar', '.tab-strip'].map(name => host.querySelector<HTMLElement>(name)!.style.getPropertyValue('--zoom'));
+    expect(scales()).toEqual(['1', '1']);
     await act(async () => { mock.menuListener?.({ payload: 'zoom-in' }); });
-    expect(frame().style.getPropertyValue('--zoom')).toBe('1.1');
+    expect(scales()).toEqual(['1.1', '1.1']);
+    // Inherited by the whole window it would restyle every block of every document.
+    expect(frame().style.getPropertyValue('--zoom')).toBe('');
   });
 });
 

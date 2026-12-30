@@ -75,12 +75,16 @@ button svg { flex-shrink: 0; }
 .app-shell { height: 100dvh; display: flex; flex-direction: column; background: var(--page); }
 .app-content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 /* 도구 줄은 화면을 확대해도 높이를 유지함: 버튼이 들어갈 만큼만 커짐. Mac에서는 창 제목 줄을 겸함(#126) */
+/* --zoom은 이 두 줄에만 둠: 창 전체에 두면 배율을 바꿀 때 모든 문서의 모든 블록이 스타일을 다시 계산함 */
+.toolbar, .tab-strip { --toolbar-h: max(44px / var(--zoom, 1), 34px); }
 .toolbar { height: var(--toolbar-h); flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 0 22px; background: var(--page); user-select: none; }
 .toolbar-start, .toolbar-end { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbar-end { flex-shrink: 0; }
 /* Tabs: one window, many documents (Chrome-style). Hidden tabs stay mounted so undo history and scroll survive. */
-.tab-host { --toolbar-h: max(44px / var(--zoom, 1), 34px); position: relative; height: 100dvh; overflow: hidden; }
+.tab-host { position: relative; height: 100dvh; overflow: hidden; }
 .tab-page.inactive { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+/* 배율을 바꾸면 뒤에 있는 문서는 앞으로 나올 때까지 배치하지 않음. 바꾸지 않았으면 배치를 남겨 두어 탭이 바로 바뀜 */
+.tab-page.inactive.resting { content-visibility: hidden; }
 .tab-strip-space { height: 32px; flex-shrink: 0; }
 .tab-strip { position: absolute; top: var(--toolbar-h); left: 0; right: 0; z-index: 5; height: 32px; display: flex; align-items: flex-end; gap: 2px; padding: 0 12px; background: var(--strip); border-bottom: 1px solid var(--tab-line); user-select: none; overflow: hidden; }
 .tab { position: relative; display: flex; align-items: center; gap: 7px; flex: 0 1 220px; min-width: 64px; height: 27px; padding: 0 6px 0 11px; border: 1px solid var(--tab-line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--tab); color: var(--secondary); font-size: 12px; cursor: default; touch-action: none; }

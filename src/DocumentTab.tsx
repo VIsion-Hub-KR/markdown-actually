@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type UIEvent } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpToLine, Braces, Check, ClipboardCopy, Copy, CopyPlus, FilePlus2, FileText, FolderOpen, List, Moon, MoreHorizontal, PanelLeft, PencilLine, RefreshCw, Save, Search, Sun, Trash2, X } from 'lucide-react';
 import { ProposalBar, ProposalDialog, type Prompt } from './components/ProposalPanel';
 import { FindBar } from './components/FindBar';
@@ -69,7 +69,6 @@ function CopyPathButton({ path, onError }: { path: string; onError: (message: st
 // What the window (App) shares with every tab: theme, zoom, recent files, the sidebar and where documents open.
 export type WindowShell = {
   dark: boolean; toggleTheme: () => void;
-  zoomPercent: number;
   recentFiles: RecentFile[]; hasMoreRecentFiles: boolean; showMoreRecentFiles: () => void;
   missingPaths: ReadonlySet<string>; forgetRecent: (path: string) => void; rememberRecent: (file: RecentFile) => void;
   /** An open file got another path (#124). */
@@ -91,14 +90,14 @@ export type TabActions = {
   hasReview: () => boolean; moveReview: (direction: 1 | -1) => void; scrollToEnd: (direction: 1 | -1) => void;
   seed: () => Promise<TabSeed | null>;
 };
-type Props = { tabId: string; view: string; active: boolean; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
+type Props = { tabId: string; view: string; active: boolean; zoomPercent: number; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
 
 function sessionFromSeed(seed: TabSeed | null): Session | null {
   return seed?.session ? { ...seed.session, key: Date.now() + Math.random() } : null;
 }
 
-export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashed, register }: Props) {
-  const { dark, zoomPercent, recentFiles, missingPaths, sidebarOpen } = shell;
+function DocumentTabView({ tabId, view, active, zoomPercent, seed, shell, onInfo, onTrashed, register }: Props) {
+  const { dark, recentFiles, missingPaths, sidebarOpen } = shell;
   const [session, setSession] = useState<Session | null>(() => sessionFromSeed(seed));
   const [mode, setMode] = useState<Mode>(() => (seed?.session ? seed.mode ?? 'read' : 'read'));
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -189,6 +188,23 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     const scroll = scrollRef.current;
     setScrolledDown(Math.max(scroll?.scrollTop ?? 0, scroll?.querySelector('.source-editor')?.scrollTop ?? 0) > 200);
   };
+  // A tab behind another one is not laid out. When it comes forward, what follows the layout catches up at once.
+  const shownBefore = useRef(active);
+  useLayoutEffect(() => {
+    if (active && !shownBefore.current) {
+      // The browser scales scroll positions with the page zoom, but not those of a page it does not lay out.
+      if (scrolledAt.current.zoom !== zoomPercent) for (const [area, { top, left }] of scrolledAt.current.areas) if (area.isConnected) area.scrollTo({ top, left, behavior: 'instant' });
+      window.dispatchEvent(new Event('resize'));
+    }
+    if (active) scrolledAt.current.zoom = zoomPercent;
+    shownBefore.current = active;
+  }, [active, zoomPercent]);
+  // Where the reader left every scrolled part of this tab: the document, a wide table or code block, the side lists.
+  const scrolledAt = useRef({ zoom: zoomPercent, areas: new Map<Element, { top: number; left: number }>() });
+  const rememberScrolled = (event: UIEvent) => {
+    if (activeRef.current && event.target instanceof Element) scrolledAt.current.areas.set(event.target, { top: event.target.scrollTop, left: event.target.scrollLeft });
+  };
+  useEffect(() => { for (const area of scrolledAt.current.areas.keys()) if (!area.isConnected) scrolledAt.current.areas.delete(area); }, [active, mode, session?.key]); // do not hold replaced pages
   useLayoutEffect(checkScrolled, [mode, session?.key]); // a replaced view may be at its top without a scroll event
 
   const revealLabel = isWindows() ? '파일 탐색기' : 'Finder';
@@ -717,10 +733,10 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     : mode !== 'read' || dirty ? '편집을 마친 뒤 휴지통으로 이동할 수 있습니다.' : null;
   const moreRecent = shell.hasMoreRecentFiles && <button className="button quiet recent-more" aria-label="최근 파일 더 보기" onClick={shell.showMoreRecentFiles}>더 보기</button>;
 
-  return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true}>
+  return <div ref={rootRef} className={`app-shell tab-page${active ? '' : ' inactive'}`} inert={!active} aria-hidden={active ? undefined : true} onScrollCapture={rememberScrolled}>
     <input ref={input} className="sr-only" type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={browserFile} aria-label="마크다운 파일 선택" />
     <div className="app-content" inert={guardOpen || !!conflictPath || !!prompt || (busy && !!proposal)}>
-    <header className="toolbar" {...dragRegion('deep')}>
+    <header className="toolbar" style={{ '--zoom': zoomPercent / 100 } as CSSProperties} {...dragRegion('deep')}>
       <div className="toolbar-start">
         {session && <button className={`icon-button sidebar-toggle ${sidebarOpen ? 'active' : ''}`} aria-label="사이드바 열기 또는 닫기" {...hoverTip('사이드바', isWindows() ? '⌘\\' : '⌘⇧R, ⌘\\')} aria-keyshortcuts={isWindows() ? 'Control+\\' : 'Meta+Shift+R Meta+\\'} aria-pressed={sidebarOpen} onClick={toggleSidebar}><PanelLeft size={18} /></button>}
         <button className="button quiet new-button" {...hoverTip('새로 만들기', '⌘T', busy)} onClick={() => void newDocument()} disabled={busy}><FilePlus2 size={17} /><span>새로 만들기</span></button>
@@ -805,3 +821,7 @@ export function DocumentTab({ tabId, view, active, seed, shell, onInfo, onTrashe
     {conflictPath && <div className="dialog-backdrop conflict-backdrop" {...dragRegion('')}><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title"><h2 id="conflict-title">파일이 다른 곳에서 변경됐습니다</h2><p>편집 중인 내용은 그대로 남아 있습니다. 다른 이름으로 저장하거나, 현재 편집을 버리고 디스크의 파일을 다시 열 수 있습니다.</p><div className="dialog-actions conflict-actions"><button className="button" disabled={busy} onClick={() => setConflictPath(null)}>계속 편집</button><button className="button" disabled={busy} onClick={async () => { if (await replaceFromDisk(conflictPath) && guardResolver.current) answerGuard(false); }}>디스크 파일 다시 열기</button><button className="button primary" disabled={busy} onClick={async () => { if (await save(true)) { setConflictPath(null); if (guardResolver.current) answerGuard(true); } }}>다른 이름으로 저장</button></div></section></div>}
   </div>;
 }
+
+// A tab behind another one keeps its last scale until it comes forward: drawing it again would measure its hidden document.
+export const DocumentTab = memo(DocumentTabView, (before, after) =>
+  (Object.keys(after) as (keyof Props)[]).every(key => before[key] === after[key] || (key === 'zoomPercent' && !after.active)));

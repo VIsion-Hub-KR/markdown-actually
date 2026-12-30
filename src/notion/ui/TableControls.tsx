@@ -12,6 +12,7 @@ import { cellRangeOf, rangeRect, setCellRange } from '../editor/tableRange';
 import { contentOf, type TableCol } from '../schema';
 import type { Box } from './drag/geometry';
 import { runTableAction, TableMenu, type TableAction, type TableMenuRequest } from './TableMenu';
+import { inBackTab } from './PinnedHead';
 import {
   barDragCount, bottomBar, cellAtPoint, colPill, hoverAt, indicatorSegments, moveTarget, pressedButton, rangeBox, rangeHandle, resizeBar, resizedWidth,
   rightBar, rowPill, selectionBox, TABLE_UI, tableLayout, type Axis, type Bar, type TableLayout,
@@ -181,7 +182,7 @@ export function TableControls({ bridge, frozen = false }: {
       schedule(false);
     };
     const onLeave = () => { pointer.current = null; setResizeHover(null); schedule(false); };
-    const onLayout = () => schedule(true);
+    const onLayout = () => { if (!inBackTab(frame)) schedule(true); };
     frame.addEventListener('mousemove', onMove);
     frame.addEventListener('mouseleave', onLeave);
     window.addEventListener('scroll', onLayout, true); // the table's own horizontal scroll too

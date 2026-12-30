@@ -57,6 +57,20 @@ describe('pinned header row of a long table (#90)', () => {
     expect(pinned()).toBeNull();
   });
 
+  it('does not measure the tables of a tab behind another one, which would lay the whole hidden document out', async () => {
+    await open();
+    await scrollTo(START + 1);
+    scroll.className = 'tab-page inactive';
+    const measured = vi.spyOn(HTMLTableElement.prototype, 'getBoundingClientRect');
+    await scrollTo(START + 2);
+    await act(async () => { window.dispatchEvent(new Event('resize')); await new Promise(resolve => requestAnimationFrame(resolve)); });
+    expect(measured).not.toHaveBeenCalled();
+    scroll.className = 'tab-page';
+    await scrollTo(START + 3);
+    expect(measured).toHaveBeenCalled();
+    measured.mockRestore();
+  });
+
   it('spans the whole table, so the last row pushes it out, and keeps the measured column widths', async () => {
     await open();
     await scrollTo(200);

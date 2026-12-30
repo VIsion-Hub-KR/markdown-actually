@@ -6,6 +6,7 @@ import { blockAround, topMost, visibleBlocks, type BlockRef } from '../commands/
 import type { NotionBridge } from '../editor/bridge';
 import { createAutoScroller } from './drag/autoScroll';
 import { box, inset, intersects, MARQUEE_THRESHOLD, spanBox, toBox, type Box } from './drag/geometry';
+import { inBackTab } from './PinnedHead';
 
 // Block selection: the blue covers (`.nb-selection`, 2px inside each block, radius 4, rgba(35,131,226,0.14)), Shift+click /
 // ⌘⇧+click ranges and the page-margin marquee. Esc, Shift+↑↓, Backspace/Delete, Enter and ⌘A are keymap.ts (W4a).
@@ -73,8 +74,9 @@ export function BlockSelectionLayer({ bridge }: { bridge: NotionBridge }) {
     const stop = bridge.subscribe(event => { if (event === 'update') schedule(); });
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
     observer?.observe(view.dom);
-    window.addEventListener('resize', schedule);
-    return () => { stop(); observer?.disconnect(); window.removeEventListener('resize', schedule); cancelAnimationFrame(raf); };
+    const onResize = () => { if (!inBackTab(view.dom)) schedule(); };
+    window.addEventListener('resize', onResize);
+    return () => { stop(); observer?.disconnect(); window.removeEventListener('resize', onResize); cancelAnimationFrame(raf); };
   }, [bridge]);
 
   // Shift+click / ⌘⇧+click in another block → block selection (before ProseMirror sees the press).
