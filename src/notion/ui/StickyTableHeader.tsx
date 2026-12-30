@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { NotionBridge } from '../editor/bridge';
-import { headHeight, scrollArea } from './PinnedHead';
+import { headHeight, inBackTab, scrollArea } from './PinnedHead';
 
 // Header row of a long table, kept at the top of the scroll area while the table's rows pass under it (#90).
 // The table's own box scrolls sideways (overflow-x), so `position: sticky` cannot work on the real row. A copy of the row is
@@ -50,7 +50,7 @@ export function StickyTableHeader({ bridge }: { bridge: NotionBridge | null }) {
 
     const sync = () => {
       const view = bridge.view;
-      if (!view) return;
+      if (!view || inBackTab(frame)) return;
       const head = headHeight(frame); // the fixed line above the copy (#118)
       const top = (area ? area.getBoundingClientRect().top + area.clientTop : 0) + head;
       const height = (area ? area.clientHeight : window.innerHeight) - head;

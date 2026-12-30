@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
 import { HoverTip } from './components/HoverTip';
@@ -57,7 +57,8 @@ export default function App() {
   const infosRef = useRef(infos); infosRef.current = infos;
   const actions = useRef(new Map<string, TabActions>());
   const zoomValue = useRef(100);
-  const zoomQueue = useRef<Promise<void>>(Promise.resolve());
+  const zoomTarget = useRef(100); // the scale asked for; zoomValue is the one on screen
+  const zooming = useRef(false);
   const closedPaths = useRef<string[]>([]);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const closing = useRef(false);
@@ -179,19 +180,32 @@ export default function App() {
   }
   const zoom = (action: ZoomAction) => {
     if (activeActions()?.composing()) return;
-    // Serialize commands so rapid shortcuts cannot apply an older scale last.
-    zoomQueue.current = zoomQueue.current.then(async () => {
-      const next = action === 'zoom-reset' ? 100 : Math.min(200, Math.max(50, zoomValue.current + (action === 'zoom-in' ? 10 : -10)));
-      if (next === zoomValue.current) return;
-      await native.setPageZoom(next / 100);
-      zoomValue.current = next;
-      setZoomPercent(next);
-    }).catch(showError);
+    zoomTarget.current = action === 'zoom-reset' ? 100 : Math.min(200, Math.max(50, zoomTarget.current + (action === 'zoom-in' ? 10 : -10)));
+    if (!zooming.current) void applyZoom();
   };
+  // One scale at a time, so an older one is never applied last. Every scale lays the page out again, so keys pressed
+  // meanwhile are joined: the page goes straight to the last scale instead of drawing each step in turn.
+  async function applyZoom() {
+    zooming.current = true;
+    try {
+      while (zoomValue.current !== zoomTarget.current) {
+        const next = zoomTarget.current;
+        // Until they come forward (React then writes their class again), documents in back tabs are not laid out for the new scale.
+        for (const tab of document.querySelectorAll('.tab-page.inactive')) tab.classList.add('resting');
+        await native.setPageZoom(next / 100);
+        zoomValue.current = next;
+        setZoomPercent(next);
+      }
+    } catch (error) {
+      zoomTarget.current = zoomValue.current;
+      showError(error);
+    } finally { zooming.current = false; }
+  }
   const toggleSidebar = () => { if (!info(activeRef.current).empty) setSidebarOpen(value => !value); };
 
-  const handlers = useRef({ openPaths, closeWindow, closeTab, newDocument, reopenTab, cycle, goToDigit, zoom, toggleSidebar, open, addTabs });
-  handlers.current = { openPaths, closeWindow, closeTab, newDocument, reopenTab, cycle, goToDigit, zoom, toggleSidebar, open, addTabs };
+  const handlers = useRef({ openPaths, closeWindow, closeTab, newDocument, reopenTab, cycle, goToDigit, zoom, toggleSidebar, open, addTabs, onTrashed });
+  handlers.current = { openPaths, closeWindow, closeTab, newDocument, reopenTab, cycle, goToDigit, zoom, toggleSidebar, open, addTabs, onTrashed };
+  const trashed = useCallback((id: string, path: string) => handlers.current.onTrashed(id, path), []); // one function, so a tab is drawn again only for its own changes
 
   // Moved tabs: a new window takes its first tabs; an open window takes tabs dropped on its strip.
   // The dragged tab sits at the cursor; its slot among the others follows the cursor's x.
@@ -434,7 +448,7 @@ export default function App() {
   }, [sidebarVisible, visibleRecentFiles, focusCount]);
 
   const shell: WindowShell = useMemo(() => ({
-    dark, toggleTheme: () => setTheme(dark ? 'light' : 'dark'), zoomPercent,
+    dark, toggleTheme: () => setTheme(dark ? 'light' : 'dark'),
     recentFiles: visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded,
     showMoreRecentFiles: () => setRecentLimit(limit => limit + RECENT_PAGE_SIZE),
     foldOutline: folded => {
@@ -454,7 +468,7 @@ export default function App() {
     },
     toggleSidebar: () => handlers.current.toggleSidebar(),
     openPaths: paths => handlers.current.openPaths(paths), open: () => handlers.current.open(), newDocument: () => handlers.current.newDocument(),
-  }), [dark, zoomPercent, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded]);
+  }), [dark, visibleRecentFiles, hasMoreRecentFiles, missingPaths, sidebarOpen, panelWidths, outlineFolded]);
 
   // One strip for the window, laid over every tab's reserved row, so a click or drag never remounts it.
   const tabBar = <TabBar
@@ -464,8 +478,8 @@ export default function App() {
   />;
 
   if (!ready) return <div className="app-shell" />;
-  return <div className={`tab-host${inTitleBar() && !fullscreen ? ' in-title-bar' : ''}`} style={{ '--zoom': zoomPercent / 100 } as CSSProperties}>
-    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={onTrashed} register={register} />)}
+  return <div className={`tab-host${inTitleBar() && !fullscreen ? ' in-title-bar' : ''}`}>
+    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} zoomPercent={zoomPercent} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={trashed} register={register} />)}
     {tabBar}
     <UpdateCard update={update} onDownload={download} onRestart={restart} onReleaseNotes={version => void native.openExternal(releaseUrl(version)).catch(showError)} />
     <HoverTip />

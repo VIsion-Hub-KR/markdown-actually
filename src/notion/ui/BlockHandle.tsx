@@ -4,6 +4,7 @@ import { blockAt, childRefs, parentBlock, typeOf } from '../commands/structure';
 import type { NotionBridge } from '../editor/bridge';
 import { isWindows, shortcutText } from '../../platform';
 import { handleOrigin, handleTop, inHandleZone, passedDragThreshold, toBox, type Box, type HandleAnchor } from './drag/geometry';
+import { inBackTab } from './PinnedHead';
 
 // Block handle: + (add below / ⌥ above) and ⋮⋮ (click = block menu, drag = move). REA 본문 §3-1, 추가측정 §3-8 H-1~H-8,
 // 검수3 H1~H4·D1, 검수4 b08 (move = fade in at the new place, leave = gone next frame), 검증 V1 #5·#6, V3 B11·B12.
@@ -96,16 +97,17 @@ export function BlockHandle({ bridge, frozen, onMenu, onDragStart, onPlus }: {
     frame.addEventListener('mousemove', onMove);
     frame.addEventListener('mouseleave', onLeave);
     view.dom.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
+    const onLayout = () => { if (!inBackTab(frame)) schedule(); };
+    window.addEventListener('scroll', onLayout, true);
+    window.addEventListener('resize', onLayout);
     const stop = bridge.subscribe(schedule);
     return () => {
       cancelAnimationFrame(raf);
       frame.removeEventListener('mousemove', onMove);
       frame.removeEventListener('mouseleave', onLeave);
       view.dom.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', onLayout, true);
+      window.removeEventListener('resize', onLayout);
       stop();
     };
   }, [bridge, compute]);
@@ -139,8 +141,8 @@ export function BlockHandle({ bridge, frozen, onMenu, onDragStart, onPlus }: {
     tipTimer.current = setTimeout(() => setTip({ kind, anchor: toBox(button.getBoundingClientRect()) }), TIP_DELAY);
   };
 
-  const origin = bridge.overlay()?.getBoundingClientRect();
   if (!target) return null;
+  const origin = bridge.overlay()?.getBoundingClientRect();
   return <>
     <div ref={rowRef} className="nb-handle" style={origin ? { left: target.left - origin.left, top: target.top - origin.top } : undefined}>
       <button

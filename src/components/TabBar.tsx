@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { FileText, Plus, X } from 'lucide-react';
 import { hoverTip } from './HoverTip';
 import { tabTitle, type TabInfo } from '../tabs';
@@ -52,7 +52,7 @@ export function TabBar({ tabs, activeId, dragging, zoom, stripRef, onActivate, o
   }
   function up() { pointer.current = null; }
 
-  return <div className="tab-strip" ref={stripRef} role="tablist" aria-label="열린 문서" onDoubleClick={event => { if (event.target === event.currentTarget) onNew(); }}>
+  return <div className="tab-strip" style={{ '--zoom': zoom } as CSSProperties} ref={stripRef} role="tablist" aria-label="열린 문서" onDoubleClick={event => { if (event.target === event.currentTarget) onNew(); }}>
     {tabs.map(tab => {
       const title = tabTitle(tab.info), active = tab.id === activeId;
       return <Fragment key={tab.id}>
