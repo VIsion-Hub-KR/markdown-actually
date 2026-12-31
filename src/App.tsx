@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { listen } from '@tauri-apps/api/event';
 import { DocumentTab, type TabActions, type WindowShell, type ZoomAction } from './DocumentTab';
 import { HoverTip } from './components/HoverTip';
@@ -11,6 +12,7 @@ import { forgetRecentFile, readRecentFiles, rememberRecentFile, RECENT_FILES_KEY
 import { isWindows } from './platform';
 import { inTitleBar } from './titleBar';
 import { releaseUrl, useUpdate } from './updates';
+import { clearPreview, isHeavy, previewZoom, readingPlace } from './zoomPreview';
 import { emptyInfo, insertIndexAt, moveItem, neighborAfterClose, tabIndexForDigit, type TabInfo, type TabSeed } from './tabs';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -21,6 +23,7 @@ function preference<T extends string>(key: string, fallback: T): T {
 }
 const PANEL_DEFAULTS = { sidebar: 248, outline: 240 };
 const RECENT_PAGE_SIZE = 10;
+const ZOOM_SETTLE = 500; // ms without a zoom key before a long document is laid out
 function storedWidth(key: string, fallback: number): number {
   try { const value = Number(localStorage.getItem(key)); return value ? clampPanel(value) : fallback; } catch { return fallback; }
 }
@@ -41,6 +44,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(() => preference('markdown:theme', 'system'));
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [zoomShown, setZoomShown] = useState(100); // what the status bar says: the scale asked for, also while only a preview shows it
   const [fullscreen, setFullscreen] = useState(false);
   const [recentFiles, setRecentFiles] = useState(readRecentFiles);
   const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
@@ -59,6 +63,7 @@ export default function App() {
   const zoomValue = useRef(100);
   const zoomTarget = useRef(100); // the scale asked for; zoomValue is the one on screen
   const zooming = useRef(false);
+  const zoomTimer = useRef(0);
   const closedPaths = useRef<string[]>([]);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const closing = useRef(false);
@@ -181,25 +186,49 @@ export default function App() {
   const zoom = (action: ZoomAction) => {
     if (activeActions()?.composing()) return;
     zoomTarget.current = action === 'zoom-reset' ? 100 : Math.min(200, Math.max(50, zoomTarget.current + (action === 'zoom-in' ? 10 : -10)));
-    if (!zooming.current) void applyZoom();
+    if (!zooming.current) followZoom();
   };
-  // One scale at a time, so an older one is never applied last. Every scale lays the page out again, so keys pressed
-  // meanwhile are joined: the page goes straight to the last scale instead of drawing each step in turn.
+  // Brings the window to the scale asked for: at once, or for a long document as a scaled picture until the keys stop.
+  function followZoom() {
+    window.clearTimeout(zoomTimer.current); zoomTimer.current = 0;
+    if (zoomValue.current === zoomTarget.current) { clearPreview(); setZoomShown(zoomTarget.current); return; }
+    if (!isHeavy() || !previewZoom(zoomTarget.current / zoomValue.current)) { void applyZoom(); return; }
+    setZoomShown(zoomTarget.current);
+    settleZoom();
+  }
+  function settleZoom() {
+    window.clearTimeout(zoomTimer.current);
+    zoomTimer.current = window.setTimeout(() => { zoomTimer.current = 0; void applyZoom(); }, ZOOM_SETTLE);
+  }
+  // One scale at a time, so an older one is never applied last. Keys pressed meanwhile are joined into the next one.
   async function applyZoom() {
     zooming.current = true;
+    const next = zoomTarget.current, width = window.innerWidth;
+    let place: (() => void) | null = null;
+    let landed = false;
+    // The preview must go in the very frame that first shows the new layout; the resize event comes just before that frame.
+    const land = () => {
+      if (landed) return;
+      landed = true;
+      zoomValue.current = next;
+      flushSync(() => { setZoomPercent(next); setZoomShown(zoomTarget.current); });
+      clearPreview();
+      place?.();
+    };
+    const resized = () => { if (window.innerWidth !== width) land(); };
+    window.addEventListener('resize', resized, true);
     try {
-      while (zoomValue.current !== zoomTarget.current) {
-        const next = zoomTarget.current;
-        // Until they come forward (React then writes their class again), documents in back tabs are not laid out for the new scale.
-        for (const tab of document.querySelectorAll('.tab-page.inactive')) tab.classList.add('resting');
-        await native.setPageZoom(next / 100);
-        zoomValue.current = next;
-        setZoomPercent(next);
-      }
+      if (isHeavy()) place = readingPlace(next / zoomValue.current);
+      // Until they come forward (React then writes their class again), documents in back tabs are not laid out for the new scale.
+      for (const tab of document.querySelectorAll('.tab-page.inactive')) tab.classList.add('resting');
+      await native.setPageZoom(next / 100);
+      if (place && !landed && window.innerWidth === width) await new Promise<void>(resolve => { window.addEventListener('resize', () => resolve(), { once: true }); window.setTimeout(resolve, 300); });
+      land();
     } catch (error) {
       zoomTarget.current = zoomValue.current;
       showError(error);
-    } finally { zooming.current = false; }
+    } finally { zooming.current = false; window.removeEventListener('resize', resized, true); }
+    followZoom();
   }
   const toggleSidebar = () => { if (!info(activeRef.current).empty) setSidebarOpen(value => !value); };
 
@@ -385,6 +414,18 @@ export default function App() {
     return () => { disposed = true; unlisten.forEach(stop => stop()); window.removeEventListener('beforeunload', beforeUnload); window.removeEventListener('keydown', keyDown, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The layout a preview stands in for waits for the end of a scroll, but not for a change of tabs.
+  useEffect(() => {
+    const scrolled = () => { if (zoomTimer.current) settleZoom(); };
+    window.addEventListener('scroll', scrolled, true);
+    return () => { window.removeEventListener('scroll', scrolled, true); window.clearTimeout(zoomTimer.current); clearPreview(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!zoomTimer.current) return;
+    window.clearTimeout(zoomTimer.current); zoomTimer.current = 0;
+    void applyZoom();
+  }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Native code routes a file to the window that shows it and finds this window's strip during a drag.
   useEffect(() => {
     const report = () => {
@@ -479,7 +520,7 @@ export default function App() {
 
   if (!ready) return <div className="app-shell" />;
   return <div className={`tab-host${inTitleBar() && !fullscreen ? ' in-title-bar' : ''}`}>
-    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} zoomPercent={zoomPercent} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={trashed} register={register} />)}
+    {tabs.map(tab => <DocumentTab key={tab.id} tabId={tab.id} view={view(tab.id)} active={tab.id === activeId} zoomPercent={zoomPercent} zoomShown={zoomShown} seed={tab.seed} shell={shell} onInfo={onInfo} onTrashed={trashed} register={register} />)}
     {tabBar}
     <UpdateCard update={update} onDownload={download} onRestart={restart} onReleaseNotes={version => void native.openExternal(releaseUrl(version)).catch(showError)} />
     <HoverTip />

@@ -164,6 +164,42 @@ describe('desktop document lifecycle', () => {
     expect(host.querySelector('[aria-label="확대 비율"]')?.textContent).toBe('100%');
   });
 
+  it('shows a long document scaled at once and lays it out a single time, after the last key', async () => {
+    await act(async () => { root.render(<App />); });
+    const filler = document.createElement('div'); filler.append(...Array.from({ length: 4000 }, () => document.createElement('i')));
+    host.append(filler);
+    document.elementsFromPoint ??= () => []; // jsdom has none
+    const body = host.querySelector<HTMLElement>('.notion-page')!, label = () => host.querySelector('[aria-label="확대 비율"]')?.textContent;
+    const toolbar = () => host.querySelector<HTMLElement>('.toolbar')!.style.getPropertyValue('--zoom');
+    vi.useFakeTimers();
+    try {
+      const press = (action: string) => act(async () => { mock.menuListener?.({ payload: action }); });
+      await press('zoom-in');
+      expect(label()).toBe('110%');
+      expect(body.style.transform).toContain('scale(1.1)');
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await press('zoom-in');
+      expect(body.style.transform).toContain('scale(1.2)');
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await act(async () => { host.querySelector('.document-scroll')!.dispatchEvent(new Event('scroll')); }); // reading on: not in the middle of it
+      await act(async () => { vi.advanceTimersByTime(400); });
+      expect(mock.setPageZoom).not.toHaveBeenCalled();
+      expect(toolbar()).toBe('1'); // sized for the scale the window has
+      await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+      expect(mock.setPageZoom.mock.calls).toEqual([[1.2]]);
+      expect(body.style.transform).toBe('');
+      expect([label(), toolbar()]).toEqual(['120%', '1.2']);
+      await press('zoom-in'); await press('zoom-out'); // back where it was: nothing to lay out
+      expect(body.style.transform).toBe('');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(mock.setPageZoom).toHaveBeenCalledTimes(1);
+      mock.setPageZoom.mockRejectedValueOnce(new Error('확대 비율을 적용하지 못했습니다.'));
+      await press('zoom-in');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect([label(), body.style.transform]).toEqual(['120%', '']);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('keeps the last successful zoom on failure and accepts the next command', async () => {
     await act(async () => { root.render(<App />); });
     mock.setPageZoom.mockRejectedValueOnce(new Error('확대 비율을 적용하지 못했습니다.'));

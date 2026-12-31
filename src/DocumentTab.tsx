@@ -90,13 +90,13 @@ export type TabActions = {
   hasReview: () => boolean; moveReview: (direction: 1 | -1) => void; scrollToEnd: (direction: 1 | -1) => void;
   seed: () => Promise<TabSeed | null>;
 };
-type Props = { tabId: string; view: string; active: boolean; zoomPercent: number; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
+type Props = { tabId: string; view: string; active: boolean; zoomPercent: number; zoomShown: number; seed: TabSeed | null; shell: WindowShell; onInfo: (tabId: string, info: TabInfo) => void; onTrashed: (tabId: string, path: string) => void; register: (tabId: string, actions: TabActions | null) => void };
 
 function sessionFromSeed(seed: TabSeed | null): Session | null {
   return seed?.session ? { ...seed.session, key: Date.now() + Math.random() } : null;
 }
 
-function DocumentTabView({ tabId, view, active, zoomPercent, seed, shell, onInfo, onTrashed, register }: Props) {
+function DocumentTabView({ tabId, view, active, zoomPercent, zoomShown, seed, shell, onInfo, onTrashed, register }: Props) {
   const { dark, recentFiles, missingPaths, sidebarOpen } = shell;
   const [session, setSession] = useState<Session | null>(() => sessionFromSeed(seed));
   const [mode, setMode] = useState<Mode>(() => (seed?.session ? seed.mode ?? 'read' : 'read'));
@@ -811,7 +811,7 @@ function DocumentTabView({ tabId, view, active, zoomPercent, seed, shell, onInfo
           <CopyPathButton key={session.document.path} path={session.document.path} onError={showError} />
         </>}
       </span>
-      <span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomPercent}%</span></span>
+      <span className="status-right">{session && <>{session.draft.length.toLocaleString()}자<span className="status-separator">·</span>{modeNames[mode]}<span className="status-separator">·</span></>}<span aria-label="확대 비율" title={shortcutText('⌘+ 확대 · ⌘− 축소 · ⌘0 원래 크기')}>{zoomShown}%</span></span>
     </footer>
     </div>
 
@@ -824,4 +824,4 @@ function DocumentTabView({ tabId, view, active, zoomPercent, seed, shell, onInfo
 
 // A tab behind another one keeps its last scale until it comes forward: drawing it again would measure its hidden document.
 export const DocumentTab = memo(DocumentTabView, (before, after) =>
-  (Object.keys(after) as (keyof Props)[]).every(key => before[key] === after[key] || (key === 'zoomPercent' && !after.active)));
+  (Object.keys(after) as (keyof Props)[]).every(key => before[key] === after[key] || ((key === 'zoomPercent' || key === 'zoomShown') && !after.active)));
