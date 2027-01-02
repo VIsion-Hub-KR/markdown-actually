@@ -15,6 +15,7 @@ import { isNative, openPath, saveDocument, saveDocumentAs, type NativeDocument }
 import * as native from './native';
 import { showReviewStop, type ReviewStop } from './reviewNav';
 import type { SharedSnapshot } from './shared';
+import { captureOutline, restoreOutline, type OutlinePosition } from './outlinePosition';
 import { capturePosition, restorePosition, type ReadingPosition } from './readingPosition';
 import { slideTo } from './slide';
 import { folderLabel, parentFolder, pathCrumbs, type RecentFile } from './recent';
@@ -104,6 +105,14 @@ function DocumentTabView({ tabId, view, active, zoomPercent, zoomShown, seed, sh
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; start: number } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [headings, setHeadings] = useState<DocumentHeading[]>([]);
+  // The outline keeps the heading the reader was looking at when its rows are replaced.
+  const outlineRef = useRef<HTMLElement>(null);
+  const outlineAt = useRef<OutlinePosition | null>(null);
+  const showHeadings = useCallback((next: DocumentHeading[]) => { outlineAt.current = captureOutline(outlineRef.current); setHeadings(next); }, []);
+  useLayoutEffect(() => {
+    const saved = outlineAt.current; outlineAt.current = null;
+    if (saved && outlineRef.current) restoreOutline(outlineRef.current, saved);
+  }, [headings]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -394,7 +403,7 @@ function DocumentTabView({ tabId, view, active, zoomPercent, zoomShown, seed, sh
     const next = { key: Date.now() + Math.random(), document, name, original: content, draft: content, kind };
     current.current = next;
     setSession(next);
-    setHeadings([]);
+    if (!position) setHeadings([]); // the same document again: its rows stay until the new page reports its own, or the panel would go back to its top
     setNotice(null);
     setConflictPath(null);
     setSettingsOpen(false);
@@ -787,15 +796,15 @@ function DocumentTabView({ tabId, view, active, zoomPercent, zoomShown, seed, sh
       })}{moreRecent}</aside>}
       {sidebarOpen && <PanelResizer side="left" width={shell.panelWidths.sidebar} label="최근 파일 칸 너비" onResize={(width, done) => shell.resizePanel('sidebar', width, done)} onReset={() => shell.resizePanel('sidebar', null, true)} />}
       <main ref={scrollRef} className={`document-scroll ${outlineOpen ? 'with-outline' : ''}`} id={active ? 'document-scroll' : undefined} onScrollCapture={checkScrolled} onClick={event => { if (viewImage(event.target, false)) event.preventDefault(); }} onDoubleClick={event => { if (viewImage(event.target, true)) event.preventDefault(); }} onBeforeInputCapture={event => { if (handingOff.current) { event.preventDefault(); event.stopPropagation(); } }}>
-        {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
-        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} onRename={sharedInfo && !session.document ? undefined : rename} onTitleReady={onTitleReady} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={setHeadings} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
+        {mode === 'read' && <article className="notion-page" aria-label="마크다운 읽기 화면"><Suspense fallback={<div className="document-body editor-loading" role="status">문서를 여는 중…</div>}><NotionEditor key={`${session.key}-read`} title={pageTitle(session.name)} source={session.draft} editable={false} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={showHeadings} onReady={restoreDocumentScroll} onLink={href => void followLink(href)} onChange={ignoreReadChange} onError={showError} onCopyPageReady={onPageCopyReady} /></Suspense></article>}
+        {mode === 'edit' && <div className="notion-page"><Suspense fallback={<div className="document-body editor-loading" role="status">편집기를 여는 중…</div>}><NotionEditor key={`${session.key}-edit`} hideCodeShortcut={approvalShortcut} reviewBase={session.document?.reviewBase} title={pageTitle(session.name)} onRename={sharedInfo && !session.document ? undefined : rename} onTitleReady={onTitleReady} source={session.draft} theme={dark ? 'dark' : 'light'} documentPath={session.document?.path} onHeadings={showHeadings} onChange={updateContent} onSnapshotReady={onEditorSnapshotReady} onCopyPageReady={onPageCopyReady} onError={message => { collectEditorChanges(); setMode('read'); showError(message); }} /></Suspense></div>}
         {mode === 'source' && <div className="source-wrapper"><div className="source-label"><Braces size={15} />Markdown 원문<span>문법과 확장 블록을 그대로 편집합니다.</span></div><textarea key={`${session.key}-source`} aria-label="마크다운 원문 편집" className="source-editor" spellCheck={false} value={editorText(session.draft)} placeholder="# 새로운 문서" onChange={event => updateContent(event.target.value)} /></div>}
         {flash?.page === `${session.key}-${mode}` && <div key={flash.key} className="section-flash" style={flash.box} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
       </main>
       {/* Pressing it keeps the focus, so the caret stays in the editor. */}
       {scrolledDown && <div className="scroll-top-corner"><button className="scroll-top" aria-label="맨 위로 이동" aria-keyshortcuts={ariaShortcut('Meta+Shift+G')} {...hoverTip('맨 위로 이동', '⌘⇧G')} onMouseDown={event => event.preventDefault()} onClick={() => scrollToEnd(-1)}><ArrowUpToLine size={18} /></button></div>}
       {outlineOpen && <PanelResizer side="right" width={shell.panelWidths.outline} label="목차 칸 너비" onResize={(width, done) => shell.resizePanel('outline', width, done)} onReset={() => shell.resizePanel('outline', null, true)} />}
-      {outlineOpen && <aside className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <OutlineList headings={headings} onPick={showHeading} folded={shell.outlineFolded} onFold={shell.foldOutline} /> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
+      {outlineOpen && <aside ref={outlineRef} className="outline" aria-label="문서 목차" style={{ width: shell.panelWidths.outline }}><div className="outline-label">목차<button className="icon-button" aria-label="목차 닫기" onClick={() => setOutlineOpen(false)}><X size={14} /></button></div>{mode !== 'source' && headings.length ? <OutlineList headings={headings} onPick={showHeading} folded={shell.outlineFolded} onFold={shell.foldOutline} /> : <p className="outline-empty">{mode === 'source' ? '원문 편집을 마치면 목차가 표시됩니다.' : '제목을 추가하면 목차가 표시됩니다.'}</p>}</aside>}
     </div>}
     <footer className="status-bar">
       <span className="status-left">
