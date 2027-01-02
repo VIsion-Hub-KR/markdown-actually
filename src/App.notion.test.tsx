@@ -455,6 +455,72 @@ describe('headings kept at the top of the outline', () => {
   });
 });
 
+describe('outline after a reload', () => {
+  const reload = () => act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="새로고침"]')!.click(); });
+  const texts = () => Array.from(host.querySelectorAll('.outline nav button'), row => row.textContent);
+  const ROW = 30, LABEL = 50, EDGE = 100;
+  /** jsdom has no layout: rows are 30px tall under a 50px label. As in a browser, reading any position lays the page out, and a panel emptied by then goes back to its top. */
+  const layOut = () => {
+    const outline = host.querySelector<HTMLElement>('.outline')!, scroll = host.querySelector<HTMLElement>('.document-scroll')!;
+    let top = 0;
+    const place = (value = top) => top = Math.min(Math.max(value, 0), Math.max(0, LABEL + outline.querySelectorAll('nav button').length * ROW - 300));
+    Object.defineProperty(outline, 'scrollTop', { configurable: true, get: () => place(), set: place });
+    Object.defineProperty(scroll, 'scrollTop', { configurable: true, get: () => { place(); return 0; }, set: () => {} });
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      place();
+      if (this === outline) return new DOMRect(0, EDGE, 200, 300);
+      const index = Array.from(outline.querySelectorAll('nav button')).indexOf(this);
+      return index < 0 ? new DOMRect() : new DOMRect(0, EDGE + LABEL + index * ROW - top, 200, ROW);
+    });
+    return { outline, done: () => rects.mockRestore() };
+  };
+  const open = async (names: string[]) => {
+    const content = (list: string[]) => list.map(name => `### ${name}\n\n본문\n`).join('\n');
+    mock.openPath.mockResolvedValueOnce({ ...file, content: content(names) });
+    await act(async () => { root.render(<App />); });
+    await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
+    return (next: string[]) => mock.openPath.mockResolvedValueOnce({ ...file, content: content(next), revision: 'r9' });
+  };
+  const names = Array.from({ length: 40 }, (_, index) => `제목 ${index + 1}`);
+  const seen = (outline: HTMLElement) => { // the first row in view, and how far below the panel's top it is
+    const row = Array.from(outline.querySelectorAll('nav button')).find(item => item.getBoundingClientRect().bottom > EDGE)!;
+    return [row.textContent, row.getBoundingClientRect().top - EDGE];
+  };
+
+  it('stays where it was when the file did not change', async () => {
+    const onDisk = await open(names);
+    const { outline, done } = layOut();
+    outline.scrollTop = 500;
+    const before = seen(outline);
+    onDisk(names); await reload();
+    expect(texts()).toEqual(names);
+    expect(outline.scrollTop).toBe(500);
+    expect(seen(outline)).toEqual(before);
+    done();
+  });
+
+  it('keeps the same heading in view when headings were added or removed above it', async () => {
+    const onDisk = await open(names);
+    const { outline, done } = layOut();
+    outline.scrollTop = 500;
+    const before = seen(outline);
+    onDisk(['새 제목 1', '새 제목 2', ...names]); await reload();
+    expect(texts()).toHaveLength(42);
+    expect(seen(outline)).toEqual(before);
+    onDisk(names.slice(5)); await reload();
+    expect(seen(outline)).toEqual(before);
+    done();
+  });
+
+  it('stays at the top when it was at the top', async () => {
+    const onDisk = await open(names);
+    const { outline, done } = layOut();
+    onDisk(['새 제목', ...names]); await reload();
+    expect(outline.scrollTop).toBe(0);
+    done();
+  });
+});
+
 describe('outline while editing', () => {
   const toggleOutline = () => act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="목차 열기 또는 닫기"]')!.click(); });
   const items = () => Array.from(host.querySelectorAll<HTMLButtonElement>('.outline nav button'));
